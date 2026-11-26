@@ -1,0 +1,20 @@
+---
+- timestamp: "2026-09-03T23:52:30.8821293-03:00"
+- user_prompt: "Create a configuration file for this project that permanently instructs you to read .chat-history/log.md at the start of each session and silently append every prompt/response exchange afterward in the specified YAML format, creating missing files/folders and never deleting prior entries."
+- assistant_response_summary: "Created project-level AGENTS.md with persistent chat-history instructions and initialized .chat-history/log.md using the required entry format."
+- files_affected: "AGENTS.md, .chat-history/log.md"
+---
+- timestamp: "2026-09-04T00:05:00-03:00"
+- user_prompt: "Lets build a RESTfull API Java for a Quiz App about AI development concepts. Before really start the project, talk with me about your technology plans"
+- assistant_response_summary: "Proposed a Java 21 Spring Boot REST architecture with PostgreSQL, JPA, Flyway, JWT authentication, DTO validation, event-driven asynchronous email delivery, attempt-safe answer handling, OpenAPI, Docker, and testing; requested decisions on authentication, email provider, database, and deployment scope before implementation."
+- files_affected: ".chat-history/log.md"
+---
+- timestamp: "2026-11-12T01:34:32-03:00"
+- user_prompt: "Perfeito, pode fazer então e se quiser agilizar o processo, vc pode usar uma instancia do codex"
+- assistant_response_summary: "Investigated and resolved the Frontend and Infra CI blockers. Updated Angular to 22.2.6 and Vitest to 4.1.12, verified 51 tests, build, and zero npm audit vulnerabilities; reran the Infra Compose/health/E2E gate after the BFF Pkcs fix; merged the security, README, and Infra PRs."
+- files_affected: "package.json, package-lock.json, README.md, Obsidian 05 — Operação, qualidade e roadmap.md"
+---
+- timestamp: "2026-11-12T15:43:05-03:00"
+- user_prompt: "Perfeito, vamos seguir sua recomendação então"
+- assistant_response_summary: "Reconciled local branches safely, ran all component quality gates, rebuilt and health-checked the full Docker Compose stack, verified public staging health and login validation, and left Android standalone regression pending because no ADB device was connected."
+- files_affected: "Obsidian 05 — Operação, qualidade e roadmap.md"
