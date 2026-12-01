@@ -25,10 +25,33 @@
         <header><h2>Crie sua conta</h2><p>É rápido, seguro e funciona em todos os seus dispositivos.</p></header>
         @if (errorMessage()) { <div class="error-banner" role="alert"><span>{{ errorMessage() }}</span></div> }
         <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-          <div class="field"><label for="displayName">Nome</label><div class="input-with-icon"><input id="displayName" formControlName="displayName" autocomplete="name" placeholder="Como quer ser chamado" /></div>@if (form.controls.displayName.touched && form.controls.displayName.invalid) { <span class="field-error">Informe seu nome.</span> }</div>
+          <div class="field">
+            <label for="displayName">Nome</label>
+            <div class="input-with-icon"><input id="displayName" formControlName="displayName" autocomplete="name" placeholder="Como quer ser chamado" /></div>
+            @if (form.controls.displayName.touched && form.controls.displayName.invalid) {
+              <span class="field-error">
+                {{ form.controls.displayName.hasError('required') ? 'Informe seu nome.' : 'Use até 120 caracteres.' }}
+              </span>
+            }
+          </div>
           <div class="field"><label for="email">E-mail</label><div class="input-with-icon"><input id="email" type="email" formControlName="email" autocomplete="email" placeholder="voce@exemplo.com" /></div>@if (form.controls.email.touched && form.controls.email.invalid) { <span class="field-error">Informe um e-mail válido.</span> }</div>
-          <div class="field"><label for="password">Senha</label><div class="input-with-icon"><input id="password" type="password" formControlName="password" autocomplete="new-password" placeholder="Mínimo de 8 caracteres" /></div><span class="field-hint">Use maiúscula, minúscula, número e símbolo.</span></div>
-          <div class="field"><label for="passwordConfirmation">Confirme a senha</label><div class="input-with-icon"><input id="passwordConfirmation" type="password" formControlName="passwordConfirmation" autocomplete="new-password" /></div></div>
+          <div class="field">
+            <label for="password">Senha</label>
+            <div class="input-with-icon"><input id="password" type="password" formControlName="password" autocomplete="new-password" placeholder="Mínimo de 8 caracteres" /></div>
+            <span class="field-hint">Use maiúscula, minúscula, número e símbolo.</span>
+            @if (form.controls.password.touched && form.controls.password.invalid) {
+              <span class="field-error">
+                {{ form.controls.password.hasError('required') ? 'Informe sua senha.' : 'A senha deve ter pelo menos 8 caracteres.' }}
+              </span>
+            }
+          </div>
+          <div class="field">
+            <label for="passwordConfirmation">Confirme a senha</label>
+            <div class="input-with-icon"><input id="passwordConfirmation" type="password" formControlName="passwordConfirmation" autocomplete="new-password" /></div>
+            @if (form.controls.passwordConfirmation.touched && form.controls.passwordConfirmation.invalid) {
+              <span class="field-error">Confirme sua senha.</span>
+            }
+          </div>
           <button class="primary-button submit-button" type="submit" [disabled]="isSubmitting()">{{ isSubmitting() ? 'Criando…' : 'Criar conta' }}</button>
         </form>
         <div class="demo-access"><span>Já tem uma conta?</span><a routerLink="/login">Entrar</a></div>
