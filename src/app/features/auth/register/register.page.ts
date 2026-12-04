@@ -69,7 +69,7 @@ export class RegisterPage {
     this.infoMessage.set(null);
     this.isResending.set(true);
     this.auth.resendConfirmation(email).pipe(finalize(() => this.isResending.set(false))).subscribe({
-      next: () => this.infoMessage.set('Enviamos um novo link de confirmação.'),
+      next: () => this.infoMessage.set('Se for possível enviar novas instruções, você receberá uma mensagem por e-mail.'),
       error: () => this.errorMessage.set('Não foi possível reenviar agora. Tente novamente.'),
     });
   }

@@ -13,14 +13,21 @@
     <div class="mobile-brand"><span class="brand-mark"><span></span><span></span></span><span>Finance <strong>Control</strong></span></div>
     <div class="form-container">
       @if (registeredEmail()) {
-        <header><span class="welcome-icon">✓</span><h2>Confirme seu e-mail</h2><p>Enviamos um link para <strong>{{ registeredEmail() }}</strong>. Abra a mensagem para ativar sua conta.</p></header>
+        <header>
+          <span class="welcome-icon">&#x2713;</span>
+          <h2>Próximos passos</h2>
+          <p>
+            Se o endereço puder ser cadastrado, você receberá instruções por e-mail.
+            Se já tem uma conta, entre.
+          </p>
+        </header>
+        <p class="security-note">Em ambiente local, quando uma mensagem for enviada, ela ficará disponível no Mailpit em <strong>localhost:8025</strong>.</p>
         @if (infoMessage()) { <div class="success-banner" role="status">{{ infoMessage() }}</div> }
         @if (errorMessage()) { <div class="error-banner" role="alert"><span>{{ errorMessage() }}</span></div> }
         <div class="confirmation-actions">
           <a class="primary-button submit-button" routerLink="/login">Ir para o login</a>
-          <button class="secondary-button" type="button" (click)="resendConfirmation()" [disabled]="isResending()">{{ isResending() ? 'Reenviando…' : 'Reenviar e-mail' }}</button>
+          <button class="secondary-button" type="button" (click)="resendConfirmation()" [disabled]="isResending()">{{ isResending() ? 'Reenviando…' : 'Solicitar novas instruções' }}</button>
         </div>
-        <p class="security-note">No ambiente local, abra o Mailpit em <strong>localhost:8025</strong>.</p>
       } @else {
         <header><h2>Crie sua conta</h2><p>É rápido, seguro e funciona em todos os seus dispositivos.</p></header>
         @if (errorMessage()) { <div class="error-banner" role="alert"><span>{{ errorMessage() }}</span></div> }

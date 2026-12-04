@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
 
 const registeredEmail = 'nova.conta@example.com';
+const acceptedRegistrationCopy =
+  'Se o endereço puder ser cadastrado, você receberá instruções por e-mail. Se já tem uma conta, entre.';
+const resendInstructionsCopy =
+  'Se for possível enviar novas instruções, você receberá uma mensagem por e-mail.';
 
 test.describe('Cadastro e confirmação de e-mail', () => {
   test.beforeEach(async ({ page }) => {
@@ -116,7 +120,7 @@ test.describe('Cadastro e confirmação de e-mail', () => {
       await page.locator('#passwordConfirmation').fill(password);
       await page.getByRole('button', { name: 'Criar conta' }).click();
 
-      await expect(page.getByRole('heading', { name: 'Confirme seu e-mail' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Próximos passos' })).toBeVisible();
       expect(registrationBody).toEqual({
         displayName: 'Nova conta',
         email: registeredEmail,
@@ -125,7 +129,7 @@ test.describe('Cadastro e confirmação de e-mail', () => {
     });
   }
 
-  test('envia cadastro, exibe confirmação, reenvia o e-mail e mantém o layout desktop', async ({
+  test('exibe instruções neutras após aceitar o cadastro', async ({
     page,
   }) => {
     let registrationBody: unknown;
@@ -148,8 +152,9 @@ test.describe('Cadastro e confirmação de e-mail', () => {
     await page.locator('#passwordConfirmation').fill('SenhaSegura123!');
     await page.getByRole('button', { name: 'Criar conta' }).click();
 
-    await expect(page.getByRole('heading', { name: 'Confirme seu e-mail' })).toBeVisible();
-    await expect(page.getByText(registeredEmail)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Próximos passos' })).toBeVisible();
+    await expect(page.getByText(acceptedRegistrationCopy, { exact: true })).toBeVisible();
+    await expect(page.getByText('Check your email.', { exact: true })).toHaveCount(0);
     expect(registrationBody).toEqual({
       displayName: 'Nova conta',
       email: registeredEmail,
@@ -159,8 +164,8 @@ test.describe('Cadastro e confirmação de e-mail', () => {
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
 
-    await page.getByRole('button', { name: 'Reenviar e-mail' }).click();
-    await expect(page.getByRole('status')).toContainText('Enviamos um novo link de confirmação.');
+    await page.getByRole('button', { name: 'Solicitar novas instruções' }).click();
+    await expect(page.getByRole('status')).toContainText(resendInstructionsCopy);
     await expect(page.getByRole('link', { name: 'Ir para o login' })).toBeVisible();
   });
 
