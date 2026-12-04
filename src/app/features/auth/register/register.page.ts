@@ -7,6 +7,10 @@ import { finalize } from 'rxjs';
 import { ProblemDetails } from '../../../core/api/api.models';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ThemeService } from '../../../core/theme/theme.service';
+import {
+  registrationPasswordMatchValidator,
+  registrationPasswordPolicyValidator,
+} from './register.validators';
 
 @Component({
   selector: 'app-register-page',
@@ -24,12 +28,18 @@ export class RegisterPage {
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly infoMessage = signal<string | null>(null);
   protected readonly registeredEmail = signal<string | null>(null);
-  protected readonly form = this.builder.nonNullable.group({
-    displayName: ['', [Validators.required, Validators.maxLength(120)]],
-    email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(8)]],
-    passwordConfirmation: ['', Validators.required],
-  });
+  protected readonly form = this.builder.nonNullable.group(
+    {
+      displayName: ['', [Validators.required, Validators.maxLength(120)]],
+      email: ['', [Validators.required, Validators.email]],
+      password: [
+        '',
+        [Validators.required, Validators.minLength(8), registrationPasswordPolicyValidator],
+      ],
+      passwordConfirmation: ['', Validators.required],
+    },
+    { validators: registrationPasswordMatchValidator },
+  );
 
   protected submit(): void {
     this.errorMessage.set(null);
@@ -39,10 +49,6 @@ export class RegisterPage {
     }
 
     const value = this.form.getRawValue();
-    if (value.password !== value.passwordConfirmation) {
-      this.errorMessage.set('As senhas precisam ser iguais.');
-      return;
-    }
 
     this.isSubmitting.set(true);
     this.auth.register({
@@ -78,6 +84,14 @@ export class RegisterPage {
       if (problem?.detail) {
         this.errorMessage.set(problem.detail);
         return;
+      }
+      const passwordErrors = problem?.errors?.['password'];
+      if (passwordErrors) {
+        const message = Array.isArray(passwordErrors) ? passwordErrors[0] : passwordErrors;
+        if (message) {
+          this.errorMessage.set(message);
+          return;
+        }
       }
     }
     this.errorMessage.set('Não foi possível criar sua conta agora. Tente novamente.');
