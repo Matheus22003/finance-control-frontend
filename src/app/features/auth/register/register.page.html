@@ -13,43 +13,58 @@
     <div class="mobile-brand"><span class="brand-mark"><span></span><span></span></span><span>Finance <strong>Control</strong></span></div>
     <div class="form-container">
       @if (registeredEmail()) {
-        <header><span class="welcome-icon">✓</span><h2>Confirme seu e-mail</h2><p>Enviamos um link para <strong>{{ registeredEmail() }}</strong>. Abra a mensagem para ativar sua conta.</p></header>
+        <header>
+          <span class="welcome-icon">&#x2713;</span>
+          <h2>Próximos passos</h2>
+          <p>
+            Se o endereço puder ser cadastrado, você receberá instruções por e-mail.
+            Se já tem uma conta, entre.
+          </p>
+        </header>
+        <p class="security-note">Em ambiente local, quando uma mensagem for enviada, ela ficará disponível no Mailpit em <strong>localhost:8025</strong>.</p>
         @if (infoMessage()) { <div class="success-banner" role="status">{{ infoMessage() }}</div> }
         @if (errorMessage()) { <div class="error-banner" role="alert"><span>{{ errorMessage() }}</span></div> }
         <div class="confirmation-actions">
           <a class="primary-button submit-button" routerLink="/login">Ir para o login</a>
-          <button class="secondary-button" type="button" (click)="resendConfirmation()" [disabled]="isResending()">{{ isResending() ? 'Reenviando…' : 'Reenviar e-mail' }}</button>
+          <button class="secondary-button" type="button" (click)="resendConfirmation()" [disabled]="isResending()">{{ isResending() ? 'Reenviando…' : 'Solicitar novas instruções' }}</button>
         </div>
-        <p class="security-note">No ambiente local, abra o Mailpit em <strong>localhost:8025</strong>.</p>
       } @else {
         <header><h2>Crie sua conta</h2><p>É rápido, seguro e funciona em todos os seus dispositivos.</p></header>
         @if (errorMessage()) { <div class="error-banner" role="alert"><span>{{ errorMessage() }}</span></div> }
         <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
           <div class="field">
             <label for="displayName">Nome</label>
-            <div class="input-with-icon"><input id="displayName" formControlName="displayName" autocomplete="name" placeholder="Como quer ser chamado" /></div>
+            <div class="input-with-icon"><input id="displayName" formControlName="displayName" autocomplete="name" placeholder="Como quer ser chamado" required
+              [attr.aria-invalid]="form.controls.displayName.touched && form.controls.displayName.invalid ? 'true' : null"
+              [attr.aria-describedby]="form.controls.displayName.touched && form.controls.displayName.invalid ? 'displayName-error' : null" /></div>
             @if (form.controls.displayName.touched && form.controls.displayName.invalid) {
-              <span class="field-error">
+              <span id="displayName-error" class="field-error">
                 {{ form.controls.displayName.hasError('required') ? 'Informe seu nome.' : 'Use até 120 caracteres.' }}
               </span>
             }
           </div>
-          <div class="field"><label for="email">E-mail</label><div class="input-with-icon"><input id="email" type="email" formControlName="email" autocomplete="email" placeholder="voce@exemplo.com" /></div>@if (form.controls.email.touched && form.controls.email.invalid) { <span class="field-error">Informe um e-mail válido.</span> }</div>
+          <div class="field"><label for="email">E-mail</label><div class="input-with-icon"><input id="email" type="email" formControlName="email" autocomplete="email" placeholder="voce@exemplo.com" required [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid ? 'true' : null" [attr.aria-describedby]="form.controls.email.touched && form.controls.email.invalid ? 'email-error' : null" /></div>@if (form.controls.email.touched && form.controls.email.invalid) { <span id="email-error" class="field-error">{{ form.controls.email.hasError('required') ? 'Informe seu e-mail.' : 'Informe um e-mail válido.' }}</span> }</div>
           <div class="field">
             <label for="password">Senha</label>
-            <div class="input-with-icon"><input id="password" type="password" formControlName="password" autocomplete="new-password" placeholder="Mínimo de 8 caracteres" /></div>
-            <span class="field-hint">Use maiúscula, minúscula, número e símbolo.</span>
+            <div class="input-with-icon"><input id="password" type="password" formControlName="password" autocomplete="new-password" placeholder="Mínimo de 8 caracteres" required minlength="8" [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid ? 'true' : null" [attr.aria-describedby]="form.controls.password.touched && form.controls.password.invalid ? 'password-hint password-error' : 'password-hint'" /></div>
+            <span id="password-hint" class="field-hint">Use maiúscula, minúscula, número e símbolo.</span>
             @if (form.controls.password.touched && form.controls.password.invalid) {
-              <span class="field-error">
-                {{ form.controls.password.hasError('required') ? 'Informe sua senha.' : 'A senha deve ter pelo menos 8 caracteres.' }}
+              <span id="password-error" class="field-error">
+                @if (form.controls.password.hasError('required')) {
+                  Informe sua senha.
+                } @else if (form.controls.password.hasError('minlength')) {
+                  A senha deve ter pelo menos 8 caracteres.
+                } @else {
+                  A senha precisa conter uma letra maiúscula, uma minúscula, um número e um símbolo.
+                }
               </span>
             }
           </div>
           <div class="field">
             <label for="passwordConfirmation">Confirme a senha</label>
-            <div class="input-with-icon"><input id="passwordConfirmation" type="password" formControlName="passwordConfirmation" autocomplete="new-password" /></div>
-            @if (form.controls.passwordConfirmation.touched && form.controls.passwordConfirmation.invalid) {
-              <span class="field-error">Confirme sua senha.</span>
+            <div class="input-with-icon"><input id="passwordConfirmation" type="password" formControlName="passwordConfirmation" autocomplete="new-password" required [attr.aria-invalid]="form.controls.passwordConfirmation.touched && (form.controls.passwordConfirmation.invalid || form.hasError('passwordMismatch')) ? 'true' : null" [attr.aria-describedby]="form.controls.passwordConfirmation.touched && (form.controls.passwordConfirmation.invalid || form.hasError('passwordMismatch')) ? 'passwordConfirmation-error' : null" /></div>
+            @if (form.controls.passwordConfirmation.touched && (form.controls.passwordConfirmation.invalid || form.hasError('passwordMismatch'))) {
+              <span id="passwordConfirmation-error" class="field-error">{{ form.controls.passwordConfirmation.hasError('required') ? 'Confirme sua senha.' : 'As senhas precisam ser iguais.' }}</span>
             }
           </div>
           <button class="primary-button submit-button" type="submit" [disabled]="isSubmitting()">{{ isSubmitting() ? 'Criando…' : 'Criar conta' }}</button>
