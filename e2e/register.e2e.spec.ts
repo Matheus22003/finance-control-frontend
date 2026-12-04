@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 const registeredEmail = 'nova.conta@example.com';
+const genericRegistrationError =
+  'Não foi possível concluir o cadastro. Confira os dados e tente novamente.';
 const acceptedRegistrationCopy =
   'Se o endereço puder ser cadastrado, você receberá instruções por e-mail. Se já tem uma conta, entre.';
 const resendInstructionsCopy =
@@ -169,10 +171,20 @@ test.describe('Cadastro e confirmação de e-mail', () => {
     await expect(page.getByRole('link', { name: 'Ir para o login' })).toBeVisible();
   });
 
-  test('mostra erro quando o e-mail já está cadastrado', async ({ page }) => {
-    await page.route('**/api/v1/auth/register', (route) =>
-      route.fulfill({ status: 409, contentType: 'application/json', body: '{}' }),
-    );
+  test('exibe erro genérico para HTTP 409 sem revelar se o e-mail existe', async ({
+    page,
+  }) => {
+    await page.route('**/api/v1/auth/register', async (route) => {
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({
+          title: 'Email already registered',
+          detail: 'An account already exists for the supplied email address.',
+          status: 409,
+        }),
+      });
+    });
 
     await page.locator('#displayName').fill('Conta existente');
     await page.locator('#email').fill('existente@example.com');
@@ -180,7 +192,17 @@ test.describe('Cadastro e confirmação de e-mail', () => {
     await page.locator('#passwordConfirmation').fill('SenhaSegura123!');
     await page.getByRole('button', { name: 'Criar conta' }).click();
 
-    await expect(page.getByRole('alert')).toContainText('Este e-mail já possui uma conta.');
+    await expect(page.getByRole('alert')).toHaveText(genericRegistrationError);
+    await expect(
+      page.getByText('Email already registered', { exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByText(
+        'An account already exists for the supplied email address.',
+        { exact: true },
+      ),
+    ).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Entrar' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Criar conta' })).toBeEnabled();
   });
 

@@ -77,7 +77,7 @@ export class RegisterPage {
   private handleError(error: unknown): void {
     if (error instanceof HttpErrorResponse) {
       if (error.status === 409) {
-        this.errorMessage.set('Este e-mail já possui uma conta.');
+        this.errorMessage.set('Não foi possível concluir o cadastro. Confira os dados e tente novamente.');
         return;
       }
       const problem = error.error as Partial<ProblemDetails> | null;
