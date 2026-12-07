@@ -487,8 +487,19 @@
   }
 
   .profile-card {
-    grid-template-columns: 38px 34px;
+    margin-right: -10px;
+    margin-left: -10px;
+    padding-right: 0;
+    padding-left: 0;
+    grid-template-columns: 34px 34px;
     justify-content: center;
+    gap: 3px;
+  }
+
+  .profile-card .avatar,
+  .profile-card .logout-button {
+    width: 34px;
+    height: 34px;
   }
 
   .app-content {
