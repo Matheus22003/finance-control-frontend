@@ -148,11 +148,22 @@
 
 .support-button {
   width: 100%;
+  text-decoration: none;
 }
 
 .support-button:hover {
   background: var(--status-negative-soft);
   color: var(--status-negative);
+}
+
+.support-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.support-button:disabled:hover {
+  background: transparent;
+  color: var(--text-secondary);
 }
 
 .profile-card {
@@ -434,7 +445,71 @@
   display: none;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 900px) and (hover: hover) and (pointer: fine) {
+  .sidebar {
+    width: 72px;
+    padding: 20px 10px;
+  }
+
+  .brand,
+  .sidebar-nav a,
+  .support-button {
+    justify-content: center;
+  }
+
+  .brand-name,
+  .sidebar-nav a > span:not(.nav-badge),
+  .support-button span,
+  .profile-copy {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .sidebar-nav {
+    margin-top: 28px;
+  }
+
+  .sidebar-nav a {
+    padding: 0;
+  }
+
+  .nav-badge {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+  }
+
+  .profile-card {
+    margin-right: -10px;
+    margin-left: -10px;
+    padding-right: 0;
+    padding-left: 0;
+    grid-template-columns: 34px 34px;
+    justify-content: center;
+    gap: 3px;
+  }
+
+  .profile-card .avatar,
+  .profile-card .logout-button {
+    width: 34px;
+    height: 34px;
+  }
+
+  .app-content {
+    padding-right: clamp(16px, 3vw, 30px);
+    padding-left: clamp(16px, 3vw, 30px);
+    margin-left: 72px;
+  }
+}
+
+@media (max-width: 900px) and (hover: none), (max-width: 900px) and (pointer: coarse) {
   .sidebar,
   .desktop-toolbar {
     display: none;
@@ -473,6 +548,9 @@
   .app-content {
     padding: 24px 18px calc(104px + env(safe-area-inset-bottom));
     margin-left: 0;
+    box-sizing: border-box;
+    max-width: 100%;
+    overflow-x: clip;
   }
 
   .mobile-nav {

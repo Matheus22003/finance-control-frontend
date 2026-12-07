@@ -1,0 +1,159 @@
+import { expect, Locator, Page, test } from '@playwright/test';
+
+import { loginAsDemo, logout } from './support/auth';
+
+type Viewport = { width: number; height: number };
+
+const desktopViewport: Viewport = { width: 1440, height: 900 };
+// An 800px CSS viewport exercises the desktop-pointer breakpoint as a person
+// using a large browser zoom would, without turning the test into a mobile test.
+const desktopZoomViewport: Viewport = { width: 800, height: 900 };
+
+async function expectInsideViewport(locator: Locator, viewport: Viewport): Promise<void> {
+  const box = await locator.boundingBox();
+
+  expect(box, 'o elemento precisa ter uma caixa visível').not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
+}
+
+async function expectDesktopChrome(page: Page, viewport: Viewport): Promise<void> {
+  await expect(page.locator('.sidebar')).toBeVisible();
+  await expect(page.locator('.desktop-toolbar')).toBeVisible();
+  await expect(page.locator('.mobile-header')).toBeHidden();
+  await expect(page.locator('.mobile-nav')).toBeHidden();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+    'o layout não deve introduzir rolagem horizontal no viewport desktop',
+  ).toBe(viewport.width);
+}
+
+async function expectNoHorizontalContentClipping(page: Page): Promise<void> {
+  const overflow = await page.evaluate(() => {
+    const viewportWidth = document.documentElement.clientWidth;
+
+    return Array.from(document.body.querySelectorAll<HTMLElement>('*')).flatMap((element) => {
+      const style = window.getComputedStyle(element);
+      const bounds = element.getBoundingClientRect();
+
+      if (
+        style.display === 'none' ||
+        style.visibility === 'hidden' ||
+        bounds.width === 0 ||
+        bounds.height === 0
+      ) {
+        return [];
+      }
+
+      let ancestor = element.parentElement;
+      while (ancestor && ancestor !== document.body) {
+        const ancestorStyle = window.getComputedStyle(ancestor);
+        const isScrollable =
+          (ancestorStyle.overflowX === 'auto' || ancestorStyle.overflowX === 'scroll') &&
+          ancestor.scrollWidth > ancestor.clientWidth + 1;
+
+        if (isScrollable) return [];
+        ancestor = ancestor.parentElement;
+      }
+
+      return bounds.left < -1 || bounds.right > viewportWidth + 1
+        ? [
+            {
+              tag: element.tagName,
+              className: typeof element.className === 'string' ? element.className : '',
+              left: Math.round(bounds.left),
+              right: Math.round(bounds.right),
+            },
+          ]
+        : [];
+    });
+  });
+
+  expect(overflow, 'conteúdo visível fora da viewport sem uma área rolável').toEqual([]);
+}
+
+test.describe('Acessibilidade visual no desktop', () => {
+  test('preserva navegação, foco e diálogo no desktop e em zoom alto', async ({ page }) => {
+    test.setTimeout(45_000);
+
+    await page.setViewportSize(desktopViewport);
+    await loginAsDemo(page);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expectDesktopChrome(page, desktopViewport);
+
+    const wideSidebar = page.locator('.sidebar');
+    const wideSidebarBox = await wideSidebar.boundingBox();
+    expect(wideSidebarBox?.width).toBeGreaterThan(200);
+    await expect(page.getByRole('link', { name: 'Relatórios' })).toBeVisible();
+    await expectInsideViewport(page.locator('.desktop-toolbar'), desktopViewport);
+
+    await page.setViewportSize(desktopZoomViewport);
+    await expectDesktopChrome(page, desktopZoomViewport);
+
+    const compactSidebarBox = await page.locator('.sidebar').boundingBox();
+    expect(compactSidebarBox?.width).toBe(72);
+    await expect(page.getByRole('link', { name: 'Relatórios' })).toBeVisible();
+
+    const profileCard = page.locator('.profile-card');
+    const profileCardBox = await profileCard.boundingBox();
+    expect(profileCardBox).not.toBeNull();
+    expect(profileCardBox!.x).toBeGreaterThanOrEqual(compactSidebarBox!.x);
+    expect(profileCardBox!.x + profileCardBox!.width).toBeLessThanOrEqual(
+      compactSidebarBox!.x + compactSidebarBox!.width,
+    );
+    await expectInsideViewport(profileCard.locator('.avatar'), desktopZoomViewport);
+    await expect(page.getByRole('link', { name: 'Abrir minha conta' })).toBeVisible();
+    await expectInsideViewport(page.getByRole('button', { name: 'Sair' }), desktopZoomViewport);
+
+    const notificationButton = page.locator('.desktop-toolbar .notification-button');
+    await notificationButton.focus();
+    await expect(notificationButton).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    const dialog = page.getByRole('dialog', { name: 'Notificações' });
+    await expect(dialog).toBeVisible();
+    await expectInsideViewport(dialog, desktopZoomViewport);
+    await expect(dialog.getByRole('button', { name: 'Fechar' })).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await expect(dialog.locator(':focus')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(notificationButton).toBeFocused();
+
+    await logout(page);
+  });
+});
+
+test.describe('Layout mobile com entrada por toque', () => {
+  test.use({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  });
+
+  test('seleciona o shell touch e mantém o conteúdo principal dentro da tela', async ({ page }) => {
+    test.setTimeout(45_000);
+    await loginAsDemo(page);
+
+    const touchMedia = await page.evaluate(() => ({
+      noHover: window.matchMedia('(hover: none)').matches,
+      coarsePointer: window.matchMedia('(pointer: coarse)').matches,
+    }));
+    expect(touchMedia).toEqual({ noHover: true, coarsePointer: true });
+
+    for (const route of ['/dashboard', '/finance', '/debts']) {
+      await page.goto(route);
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+      await expect(page.locator('.mobile-header')).toBeVisible();
+      await expect(page.locator('.mobile-nav')).toBeVisible();
+      await expect(page.locator('.sidebar')).toBeHidden();
+      await expect(page.locator('.desktop-toolbar')).toBeHidden();
+      await expectInsideViewport(page.locator('.mobile-header'), { width: 390, height: 844 });
+      await expectInsideViewport(page.locator('.mobile-nav'), { width: 390, height: 844 });
+      await expectNoHorizontalContentClipping(page);
+    }
+  });
+});
