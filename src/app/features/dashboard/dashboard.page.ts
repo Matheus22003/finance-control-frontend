@@ -44,18 +44,18 @@ const CATEGORY_ICONS: Record<FinanceCategory, string> = {
 };
 
 const MONTH_CHOICES = [
-  { value: 1, label: 'jan' },
-  { value: 2, label: 'fev' },
-  { value: 3, label: 'mar' },
-  { value: 4, label: 'abr' },
-  { value: 5, label: 'mai' },
-  { value: 6, label: 'jun' },
-  { value: 7, label: 'jul' },
-  { value: 8, label: 'ago' },
-  { value: 9, label: 'set' },
-  { value: 10, label: 'out' },
-  { value: 11, label: 'nov' },
-  { value: 12, label: 'dez' },
+  { value: 1, label: 'Jan' },
+  { value: 2, label: 'Fev' },
+  { value: 3, label: 'Mar' },
+  { value: 4, label: 'Abr' },
+  { value: 5, label: 'Mai' },
+  { value: 6, label: 'Jun' },
+  { value: 7, label: 'Jul' },
+  { value: 8, label: 'Ago' },
+  { value: 9, label: 'Set' },
+  { value: 10, label: 'Out' },
+  { value: 11, label: 'Nov' },
+  { value: 12, label: 'Dez' },
 ] as const;
 
 interface AiChatMessage {

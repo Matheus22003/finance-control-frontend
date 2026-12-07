@@ -211,9 +211,25 @@ describe('DashboardPage', () => {
     fixture.detectChanges();
 
     const dialog = element.querySelector<HTMLElement>('[role="dialog"]')!;
+    const visibleMonths = [
+      ...dialog.querySelectorAll<HTMLButtonElement>('.month-picker-grid button'),
+    ].map((button) => button.textContent?.trim());
     expect(selector.getAttribute('aria-expanded')).toBe('true');
     expect(dialog.querySelector('input[type="month"]')).toBeNull();
-    expect(dialog.querySelectorAll('.month-picker-grid button')).toHaveLength(12);
+    expect(visibleMonths).toEqual([
+      'Jan',
+      'Fev',
+      'Mar',
+      'Abr',
+      'Mai',
+      'Jun',
+      'Jul',
+      'Ago',
+      'Set',
+      'Out',
+      'Nov',
+      'Dez',
+    ]);
     expect(dialog.querySelector('[aria-pressed="true"]')).not.toBeNull();
 
     if (previousMonth.getFullYear() < new Date().getFullYear()) {
