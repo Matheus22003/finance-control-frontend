@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { forkJoin, map, Observable } from 'rxjs';
+import { forkJoin, map, Observable, of, switchMap } from 'rxjs';
 
 import {
   AccountDeletionEligibilityResponse,
@@ -14,6 +14,8 @@ import {
   DebtHistoryResponse,
   ExpenseRequest,
   ExpenseResponse,
+  FinanceSummaryResponse,
+  FinanceTrendResponse,
   FinanceCategory,
   FinanceCategoryRequest,
   FinanceCategoryResponse,
@@ -79,19 +81,23 @@ export interface DashboardViewData {
 export class FinanceControlApiService {
   private readonly http = inject(HttpClient);
 
-  getDashboard(): Observable<DashboardViewData> {
+  getDashboard(referenceMonth?: string): Observable<DashboardViewData> {
+    const selectedMonth =
+      referenceMonth && this.isValidMonth(referenceMonth) ? referenceMonth : undefined;
+    const dateRange = selectedMonth ? this.monthDateRange(selectedMonth) : {};
+
     return forkJoin({
       summary: this.http.get<DashboardResponse>('/api/v1/dashboard'),
       currentUser: this.getCurrentUser(),
-      incomes: this.getIncomes(),
-      expenses: this.getExpenses(),
+      incomes: this.getIncomes(dateRange),
+      expenses: this.getExpenses(dateRange),
       categories: this.getFinanceCategories(),
       debts: this.getDebts(),
       pendingConfirmations: this.getPendingPaymentConfirmations(),
       pendingSettlementConfirmations: this.getPendingSettlementTransferConfirmations(),
       settlements: this.getSimplifiedSettlements(),
     }).pipe(
-      map(
+      switchMap(
         ({
           summary,
           currentUser,
@@ -102,16 +108,45 @@ export class FinanceControlApiService {
           pendingConfirmations,
           pendingSettlementConfirmations,
           settlements,
-        }) => ({
-          summary,
-          currentUser,
-          recentTransactions: this.buildRecentTransactions(incomes, expenses),
-          categoryTotals: this.buildCategoryTotals(expenses, categories),
-          debts,
-          pendingConfirmations,
-          pendingSettlementConfirmations,
-          settlements,
-        }),
+        }) => {
+          const dashboard: DashboardViewData = {
+            summary,
+            currentUser,
+            recentTransactions: this.buildRecentTransactions(incomes, expenses),
+            categoryTotals: this.buildCategoryTotals(expenses, categories),
+            debts,
+            pendingConfirmations,
+            pendingSettlementConfirmations,
+            settlements,
+          };
+
+          if (!selectedMonth || selectedMonth === summary.budget.referenceMonth) {
+            return of(dashboard);
+          }
+
+          return forkJoin({
+            financeSummary: this.http.get<FinanceSummaryResponse>('/api/v1/finance/summary', {
+              params: { month: selectedMonth },
+            }),
+            financeTrend: this.http.get<FinanceTrendResponse>('/api/v1/finance/trends', {
+              params: { month: selectedMonth, months: 6 },
+            }),
+            budget: this.getMonthlyBudget(selectedMonth),
+          }).pipe(
+            map(({ financeSummary, financeTrend, budget }) => ({
+              ...dashboard,
+              summary: {
+                ...dashboard.summary,
+                balance: financeSummary.balance,
+                totalIncome: financeSummary.totalIncome,
+                totalExpenses: financeSummary.totalExpenses,
+                budget,
+                monthlyTrend: financeTrend.items,
+                budgetAlerts: this.buildBudgetAlerts(budget),
+              },
+            })),
+          );
+        },
       ),
     );
   }
@@ -581,6 +616,29 @@ export class FinanceControlApiService {
       params['category'] = filters.category;
     }
     return params;
+  }
+
+  private isValidMonth(month: string): boolean {
+    return /^\d{4}-(0[1-9]|1[0-2])$/.test(month);
+  }
+
+  private monthDateRange(month: string): FinanceTransactionFilters {
+    const [year, monthNumber] = month.split('-').map(Number);
+    const lastDay = new Date(year, monthNumber, 0).getDate();
+    return {
+      from: month + '-01',
+      to: month + '-' + String(lastDay).padStart(2, '0'),
+    };
+  }
+
+  private buildBudgetAlerts(budget: MonthlyBudgetResponse): DashboardResponse['budgetAlerts'] {
+    return budget.categories
+      .filter((category) => category.planned > 0 && category.usagePercentage >= 80)
+      .sort((first, second) => second.usagePercentage - first.usagePercentage)
+      .map((category) => ({
+        ...category,
+        severity: category.usagePercentage >= 100 ? 'CRITICAL' : 'WARNING',
+      }));
   }
 
   private buildRecentTransactions(
