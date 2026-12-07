@@ -234,17 +234,13 @@ test.describe('Acessibilidade visual no desktop', () => {
     await expect(selector).toContainText(selectedMonthTitle);
     await expect(picker).toBeHidden();
     const summaryCards = page.locator('.summary-grid').first().locator('.summary-card');
+    const summaryValue = (label: string) =>
+      summaryCards.filter({ has: page.getByText(label, { exact: true }) }).locator('strong');
     const currency = (value: number) =>
       new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
-    await expect(summaryCards.filter({ hasText: 'Saldo do mês' }).locator('strong')).toContainText(
-      currency(monthSummary.balance),
-    );
-    await expect(summaryCards.filter({ hasText: 'Receitas' }).locator('strong')).toContainText(
-      currency(monthSummary.totalIncome),
-    );
-    await expect(summaryCards.filter({ hasText: 'Despesas' }).locator('strong')).toContainText(
-      currency(monthSummary.totalExpenses),
-    );
+    await expect(summaryValue('Saldo do mês')).toContainText(currency(monthSummary.balance));
+    await expect(summaryValue('Receitas')).toContainText(currency(monthSummary.totalIncome));
+    await expect(summaryValue('Despesas')).toContainText(currency(monthSummary.totalExpenses));
     expect(monthSummary.referenceMonth).toBe(selectedMonth);
     expect(monthBudget.referenceMonth).toBe(selectedMonth);
     expect(monthTrend.referenceMonth).toBe(selectedMonth);
