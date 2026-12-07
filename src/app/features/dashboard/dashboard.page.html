@@ -6,7 +6,12 @@
       <p>Aqui está o resumo da sua vida financeira.</p>
     </div>
     <div class="header-actions">
-      <div class="month-selector-control" #monthSelectorContainer>
+      <div
+        class="month-selector-control"
+        #monthSelectorContainer
+        (keydown.escape)="closeMonthPicker()"
+        (focusout)="closeMonthPickerOnFocusOut($event)"
+      >
         <button
           #monthSelectorButton
           class="month-selector"
@@ -26,23 +31,68 @@
         @if (monthPickerOpen()) {
           <div
             id="dashboard-month-picker"
-            class="month-picker-panel"
+            class="month-picker-panel surface-card"
             role="dialog"
             aria-labelledby="dashboard-month-picker-title"
-            (keydown.escape)="closeMonthPicker()"
           >
-            <h2 id="dashboard-month-picker-title">Selecionar mês</h2>
-            <label for="dashboard-month-input">Mês de referência</label>
-            <input
-              #monthPickerInput
-              id="dashboard-month-input"
-              type="month"
-              [value]="selectedMonth()"
-              (change)="selectMonth($event)"
-            />
-            <button class="secondary-button" type="button" (click)="closeMonthPicker()">
-              Fechar
-            </button>
+            <header class="month-picker-header">
+              <h2 id="dashboard-month-picker-title">Selecionar mês</h2>
+              <div
+                class="month-picker-year-control"
+                role="group"
+                [attr.aria-label]="'Ano de referência: ' + displayedYear()"
+              >
+                <button
+                  class="icon-button month-picker-year-button"
+                  type="button"
+                  aria-label="Ano anterior"
+                  (click)="changeDisplayedYear(-1)"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m15 18-6-6 6-6" />
+                  </svg>
+                </button>
+                <span aria-live="polite" aria-atomic="true">{{ displayedYear() }}</span>
+                <button
+                  class="icon-button month-picker-year-button"
+                  type="button"
+                  aria-label="Próximo ano"
+                  (click)="changeDisplayedYear(1)"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m9 18 6-6-6-6" />
+                  </svg>
+                </button>
+              </div>
+            </header>
+            <div
+              class="month-picker-grid segmented-control"
+              role="group"
+              [attr.aria-label]="'Meses de ' + displayedYear()"
+            >
+              @for (month of monthChoices; track month.value) {
+                <button
+                  [class.active]="isMonthSelected(month.value)"
+                  type="button"
+                  [attr.aria-label]="monthOptionLabel(month.value)"
+                  [attr.aria-pressed]="isMonthSelected(month.value)"
+                  [attr.aria-current]="isCurrentMonth(month.value) ? 'date' : null"
+                  (click)="selectMonth(month.value)"
+                >
+                  {{ month.label }}
+                </button>
+              }
+            </div>
+            <footer class="month-picker-footer">
+              <button
+                class="secondary-button month-picker-current"
+                type="button"
+                aria-label="Selecionar mês atual"
+                (click)="selectCurrentMonth()"
+              >
+                Este mês
+              </button>
+            </footer>
           </div>
         }
       </div>

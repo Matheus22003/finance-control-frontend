@@ -188,26 +188,47 @@ describe('DashboardPage', () => {
     expect(notifications.setCount).toHaveBeenCalledWith(1);
   });
 
-  it('opens the month picker, applies the selected month, and restores keyboard focus', () => {
+  it('opens the month grid, applies the selected month, and restores keyboard focus', () => {
     const fixture = TestBed.createComponent(DashboardPage);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     const selector = element.querySelector<HTMLButtonElement>('.month-selector')!;
+    const previousMonth = new Date();
+    previousMonth.setDate(1);
+    previousMonth.setMonth(previousMonth.getMonth() - 1);
+    const selectedMonth =
+      String(previousMonth.getFullYear()) +
+      '-' +
+      String(previousMonth.getMonth() + 1).padStart(2, '0');
+    const selectedMonthLabel = new Intl.DateTimeFormat('pt-BR', {
+      month: 'long',
+      year: 'numeric',
+    }).format(previousMonth);
+    const selectedMonthTitle =
+      selectedMonthLabel.charAt(0).toLocaleUpperCase('pt-BR') + selectedMonthLabel.slice(1);
 
     selector.click();
     fixture.detectChanges();
 
     const dialog = element.querySelector<HTMLElement>('[role="dialog"]')!;
-    const monthInput = dialog.querySelector<HTMLInputElement>('input[type="month"]')!;
     expect(selector.getAttribute('aria-expanded')).toBe('true');
-    expect(monthInput).toBe(document.activeElement);
+    expect(dialog.querySelector('input[type="month"]')).toBeNull();
+    expect(dialog.querySelectorAll('.month-picker-grid button')).toHaveLength(12);
+    expect(dialog.querySelector('[aria-pressed="true"]')).not.toBeNull();
 
-    monthInput.value = '2026-11';
-    monthInput.dispatchEvent(new Event('change', { bubbles: true }));
+    if (previousMonth.getFullYear() < new Date().getFullYear()) {
+      dialog.querySelector<HTMLButtonElement>('[aria-label="Ano anterior"]')?.click();
+    }
+    fixture.detectChanges();
+    const targetMonth = [
+      ...dialog.querySelectorAll<HTMLButtonElement>('.month-picker-grid button'),
+    ].find((button) => button.getAttribute('aria-label') === selectedMonthTitle);
+    expect(targetMonth).toBeDefined();
+    targetMonth?.click();
     fixture.detectChanges();
 
-    expect(api.getDashboard).toHaveBeenLastCalledWith('2026-11');
-    expect(selector.textContent).toContain('novembro de 2026');
+    expect(api.getDashboard).toHaveBeenLastCalledWith(selectedMonth);
+    expect(selector.textContent).toContain(selectedMonthTitle);
     expect(selector.getAttribute('aria-expanded')).toBe('false');
     expect(selector).toBe(document.activeElement);
 

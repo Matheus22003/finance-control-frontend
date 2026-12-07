@@ -43,6 +43,21 @@ const CATEGORY_ICONS: Record<FinanceCategory, string> = {
   OTHER: 'OU',
 };
 
+const MONTH_CHOICES = [
+  { value: 1, label: 'jan' },
+  { value: 2, label: 'fev' },
+  { value: 3, label: 'mar' },
+  { value: 4, label: 'abr' },
+  { value: 5, label: 'mai' },
+  { value: 6, label: 'jun' },
+  { value: 7, label: 'jul' },
+  { value: 8, label: 'ago' },
+  { value: 9, label: 'set' },
+  { value: 10, label: 'out' },
+  { value: 11, label: 'nov' },
+  { value: 12, label: 'dez' },
+] as const;
+
 interface AiChatMessage {
   role: 'user' | 'assistant';
   text: string;
@@ -78,6 +93,8 @@ export class DashboardPage {
   protected readonly aiQuestionError = signal<string | null>(null);
   protected readonly selectedMonth = signal(this.currentMonth());
   protected readonly monthPickerOpen = signal(false);
+  protected readonly displayedYear = signal(Number(this.selectedMonth().slice(0, 4)));
+  protected readonly monthChoices = MONTH_CHOICES;
   protected readonly suggestedQuestions = signal<string[]>([
     'Quem ainda me deve dinheiro?',
     'De onde acumulei minhas dívidas?',
@@ -91,11 +108,6 @@ export class DashboardPage {
 
   @ViewChild('monthSelectorButton')
   private monthSelectorButton?: ElementRef<HTMLButtonElement>;
-
-  @ViewChild('monthPickerInput')
-  set monthPickerInput(input: ElementRef<HTMLInputElement> | undefined) {
-    input?.nativeElement.focus();
-  }
 
   protected readonly balanceTrend = computed(() => {
     const summary = this.data()?.summary;
@@ -146,7 +158,13 @@ export class DashboardPage {
   }
 
   protected toggleMonthPicker(): void {
-    this.monthPickerOpen.update((isOpen) => !isOpen);
+    if (this.monthPickerOpen()) {
+      this.closeMonthPicker();
+      return;
+    }
+
+    this.displayedYear.set(Number(this.selectedMonth().slice(0, 4)));
+    this.monthPickerOpen.set(true);
   }
 
   protected closeMonthPicker(restoreFocus = true): void {
@@ -156,12 +174,37 @@ export class DashboardPage {
     }
   }
 
-  protected selectMonth(event: Event): void {
-    const month = (event.target as HTMLInputElement).value;
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+  protected changeDisplayedYear(offset: number): void {
+    this.displayedYear.update((year) => year + offset);
+  }
+
+  protected monthOptionLabel(monthNumber: number): string {
+    return this.monthTitle(this.monthValue(this.displayedYear(), monthNumber));
+  }
+
+  protected isMonthSelected(monthNumber: number): boolean {
+    return this.selectedMonth() === this.monthValue(this.displayedYear(), monthNumber);
+  }
+
+  protected isCurrentMonth(monthNumber: number): boolean {
+    return this.currentMonth() === this.monthValue(this.displayedYear(), monthNumber);
+  }
+
+  protected selectMonth(monthNumber: number): void {
+    if (!Number.isInteger(monthNumber) || monthNumber < 1 || monthNumber > 12) {
       return;
     }
 
+    this.applyMonth(this.monthValue(this.displayedYear(), monthNumber));
+  }
+
+  protected selectCurrentMonth(): void {
+    const month = this.currentMonth();
+    this.displayedYear.set(Number(month.slice(0, 4)));
+    this.applyMonth(month);
+  }
+
+  private applyMonth(month: string): void {
     this.closeMonthPicker();
     if (month === this.selectedMonth()) {
       return;
@@ -182,6 +225,19 @@ export class DashboardPage {
       container &&
       target instanceof Node &&
       !container.contains(target)
+    ) {
+      this.closeMonthPicker(false);
+    }
+  }
+
+  protected closeMonthPickerOnFocusOut(event: FocusEvent): void {
+    const container = this.monthSelectorContainer?.nativeElement;
+    const nextTarget = event.relatedTarget;
+    if (
+      this.monthPickerOpen() &&
+      container &&
+      nextTarget instanceof Node &&
+      !container.contains(nextTarget)
     ) {
       this.closeMonthPicker(false);
     }
@@ -217,14 +273,19 @@ export class DashboardPage {
 
   private currentMonth(): string {
     const now = new Date();
-    return String(now.getFullYear()) + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    return this.monthValue(now.getFullYear(), now.getMonth() + 1);
+  }
+
+  private monthValue(year: number, month: number): string {
+    return String(year) + '-' + String(month).padStart(2, '0');
   }
 
   private monthTitle(referenceMonth: string): string {
     const [year, month] = referenceMonth.split('-').map(Number);
-    return new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(
+    const title = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(
       new Date(year, month - 1, 1),
     );
+    return title.charAt(0).toLocaleUpperCase('pt-BR') + title.slice(1);
   }
 
   protected budgetBarWidth(category: BudgetCategoryResponse): number {

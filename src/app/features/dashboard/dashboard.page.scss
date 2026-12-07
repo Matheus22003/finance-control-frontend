@@ -47,7 +47,6 @@
   color: var(--text-secondary);
   font-size: 0.82rem;
   font-weight: 700;
-  text-transform: capitalize;
 }
 
 .month-selector-control {
@@ -65,27 +64,44 @@
   right: 0;
   z-index: 20;
   display: grid;
-  width: min(320px, calc(100vw - 32px));
-  padding: 16px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
+  width: min(304px, calc(100vw - 24px));
+  padding: 14px;
   gap: 12px;
-  background: var(--background-elevated);
-  box-shadow: var(--shadow-md);
 }
 
-.month-picker-panel h2 {
+.month-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.month-picker-header h2 {
   margin: 0;
+  font-size: 0.9rem;
 }
 
-.month-picker-panel input {
+.month-picker-year-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.month-picker-year-control > span {
+  font-weight: 800;
+  text-align: center;
+}
+
+.month-picker-grid {
+  display: grid;
   width: 100%;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  background: var(--background-primary);
-  color: var(--text-primary);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.month-picker-footer {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .summary-grid {

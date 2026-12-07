@@ -144,14 +144,21 @@ test.describe('Acessibilidade visual no desktop', () => {
       month: 'long',
       year: 'numeric',
     }).format(previousMonth);
+    const selectedMonthTitle =
+      selectedMonthLabel.charAt(0).toLocaleUpperCase('pt-BR') + selectedMonthLabel.slice(1);
     const selector = page.getByRole('button', { name: /Selecionar mês/ });
 
     await selector.click();
     const picker = page.getByRole('dialog', { name: 'Selecionar mês' });
     await expect(picker).toBeVisible();
     await expectInsideViewport(picker, desktopViewport);
-    const monthInput = picker.getByLabel('Mês de referência');
-    await expect(monthInput).toBeFocused();
+    await expect(selector).toBeFocused();
+    if (previousMonth.getFullYear() < new Date().getFullYear()) {
+      await picker.getByRole('button', { name: 'Ano anterior' }).click();
+    }
+    const monthButton = picker.getByRole('button', { name: selectedMonthTitle, exact: true });
+    await expect(monthButton).toBeVisible();
+    await expect(monthButton).toHaveAttribute('aria-pressed', 'false');
     await page.screenshot({
       path: testInfo.outputPath('dashboard-month-picker-open.png'),
       animations: 'disabled',
@@ -184,12 +191,61 @@ test.describe('Acessibilidade visual no desktop', () => {
         url.searchParams.get('month') === selectedMonth
       );
     });
+    const lastDay = new Date(
+      previousMonth.getFullYear(),
+      previousMonth.getMonth() + 1,
+      0,
+    ).getDate();
+    const selectedIncomes = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === '/api/v1/finance/incomes' &&
+        url.searchParams.get('from') === selectedMonth + '-01' &&
+        url.searchParams.get('to') === selectedMonth + '-' + String(lastDay).padStart(2, '0')
+      );
+    });
+    const selectedExpenses = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === '/api/v1/finance/expenses' &&
+        url.searchParams.get('from') === selectedMonth + '-01' &&
+        url.searchParams.get('to') === selectedMonth + '-' + String(lastDay).padStart(2, '0')
+      );
+    });
 
-    await monthInput.fill(selectedMonth);
-    await Promise.all([selectedSummary, selectedTrend, selectedBudget]);
-    await expect(selector).toContainText(selectedMonthLabel);
+    await monthButton.press('Enter');
+    const [summaryResponse, trendResponse, budgetResponse] = await Promise.all([
+      selectedSummary,
+      selectedTrend,
+      selectedBudget,
+      selectedIncomes,
+      selectedExpenses,
+    ]);
+    const monthSummary = (await summaryResponse.json()) as {
+      referenceMonth: string;
+      balance: number;
+      totalIncome: number;
+      totalExpenses: number;
+    };
+    const monthTrend = (await trendResponse.json()) as { referenceMonth: string };
+    const monthBudget = (await budgetResponse.json()) as { referenceMonth: string };
+    await expect(selector).toContainText(selectedMonthTitle);
     await expect(picker).toBeHidden();
-    await expect(page.getByText('Saldo do mês', { exact: true })).toBeVisible();
+    const summaryCards = page.locator('.summary-grid').first().locator('.summary-card');
+    const currency = (value: number) =>
+      new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+    await expect(summaryCards.filter({ hasText: 'Saldo do mês' }).locator('strong')).toContainText(
+      currency(monthSummary.balance),
+    );
+    await expect(summaryCards.filter({ hasText: 'Receitas' }).locator('strong')).toContainText(
+      currency(monthSummary.totalIncome),
+    );
+    await expect(summaryCards.filter({ hasText: 'Despesas' }).locator('strong')).toContainText(
+      currency(monthSummary.totalExpenses),
+    );
+    expect(monthSummary.referenceMonth).toBe(selectedMonth);
+    expect(monthBudget.referenceMonth).toBe(selectedMonth);
+    expect(monthTrend.referenceMonth).toBe(selectedMonth);
     await expect(selector).toBeFocused();
     expect(financialMutations).toEqual([]);
 
