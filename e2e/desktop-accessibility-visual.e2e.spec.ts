@@ -146,7 +146,9 @@ test.describe('Acessibilidade visual no desktop', () => {
     }).format(previousMonth);
     const selectedMonthTitle =
       selectedMonthLabel.charAt(0).toLocaleUpperCase('pt-BR') + selectedMonthLabel.slice(1);
-    const selector = page.getByRole('button', { name: /Selecionar mês/ });
+    const selector = page.getByRole('button', {
+      name: /^Selecionar mês\. Período selecionado:/,
+    });
 
     await selector.click();
     const picker = page.getByRole('dialog', { name: 'Selecionar mês' });
