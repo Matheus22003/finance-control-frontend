@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { FinanceControlApiService } from './finance-control-api.service';
+import { DashboardViewData, FinanceControlApiService } from './finance-control-api.service';
 
 describe('FinanceControlApiService', () => {
   let service: FinanceControlApiService;
@@ -99,6 +99,150 @@ describe('FinanceControlApiService', () => {
 
     expect(resultDescription).toBe('Salário');
     expect(resultCategoryName).toBe('Assinaturas');
+  });
+
+  it('loads dashboard summaries and transactions for the selected month using GET requests', () => {
+    let result: DashboardViewData | undefined;
+    service.getDashboard('2026-08').subscribe((dashboard) => (result = dashboard));
+
+    httpTesting.expectOne('/api/v1/dashboard').flush({
+      balance: 999,
+      totalIncome: 999,
+      totalExpenses: 999,
+      debtsSummary: { totalOwed: 0, totalToReceive: 0, openDebtsCount: 0 },
+      budget: {
+        referenceMonth: '2026-12',
+        totalPlanned: 0,
+        totalSpent: 0,
+        totalRemaining: 0,
+        categories: [],
+      },
+      monthlyTrend: [],
+      budgetAlerts: [],
+      goals: [],
+      cashFlowProjection: {
+        referenceDate: '2026-12-01',
+        months: 6,
+        currentRecordedBalance: 0,
+        totalProjectedIncome: 0,
+        totalProjectedExpenses: 0,
+        projectedCumulativeBalance: 0,
+        items: [],
+      },
+    });
+    httpTesting.expectOne('/api/v1/users/me').flush({
+      id: 'user-id',
+      displayName: 'Conta demo',
+      email: 'demo@financecontrol.local',
+    });
+
+    const incomeRequest = httpTesting.expectOne(
+      (request) =>
+        request.url === '/api/v1/finance/incomes' &&
+        request.params.get('from') === '2026-08-01' &&
+        request.params.get('to') === '2026-08-31',
+    );
+    expect(incomeRequest.request.method).toBe('GET');
+    incomeRequest.flush([
+      {
+        id: 'income-id',
+        description: 'Salário',
+        amount: 200,
+        transactionDate: '2026-08-15',
+        createdAt: '2026-08-15T12:00:00Z',
+        updatedAt: '2026-08-15T12:00:00Z',
+      },
+    ]);
+
+    const expenseRequest = httpTesting.expectOne(
+      (request) =>
+        request.url === '/api/v1/finance/expenses' &&
+        request.params.get('from') === '2026-08-01' &&
+        request.params.get('to') === '2026-08-31',
+    );
+    expect(expenseRequest.request.method).toBe('GET');
+    expenseRequest.flush([
+      {
+        id: 'expense-id',
+        description: 'Mercado',
+        amount: 50,
+        transactionDate: '2026-08-20',
+        category: 'FOOD',
+        createdAt: '2026-08-20T12:00:00Z',
+        updatedAt: '2026-08-20T12:00:00Z',
+      },
+    ]);
+    httpTesting
+      .expectOne('/api/v1/finance/categories')
+      .flush([{ id: 'food-id', code: 'FOOD', name: 'Alimentação', defaultCategory: true }]);
+    httpTesting.expectOne('/api/v1/debts').flush([]);
+    httpTesting.expectOne('/api/v1/debts/payments/pending-confirmation').flush([]);
+    httpTesting
+      .expectOne('/api/v1/debts/settlements/simplified/transfers/pending-confirmation')
+      .flush([]);
+    httpTesting.expectOne('/api/v1/debts/settlements/simplified').flush({
+      totalOpenAmount: 0,
+      originalTransferCount: 0,
+      simplifiedTransferCount: 0,
+      transfers: [],
+    });
+
+    const summaryRequest = httpTesting.expectOne(
+      (request) =>
+        request.url === '/api/v1/finance/summary' && request.params.get('month') === '2026-08',
+    );
+    expect(summaryRequest.request.method).toBe('GET');
+    summaryRequest.flush({
+      referenceMonth: '2026-08',
+      totalIncome: 200,
+      totalExpenses: 50,
+      balance: 150,
+    });
+
+    const trendRequest = httpTesting.expectOne(
+      (request) =>
+        request.url === '/api/v1/finance/trends' &&
+        request.params.get('month') === '2026-08' &&
+        request.params.get('months') === '6',
+    );
+    expect(trendRequest.request.method).toBe('GET');
+    trendRequest.flush({
+      referenceMonth: '2026-08',
+      months: 6,
+      items: [{ referenceMonth: '2026-08', totalIncome: 200, totalExpenses: 50, balance: 150 }],
+    });
+
+    const budgetRequest = httpTesting.expectOne(
+      (request) =>
+        request.url === '/api/v1/finance/budgets' && request.params.get('month') === '2026-08',
+    );
+    expect(budgetRequest.request.method).toBe('GET');
+    budgetRequest.flush({
+      referenceMonth: '2026-08',
+      totalPlanned: 100,
+      totalSpent: 50,
+      totalRemaining: 50,
+      categories: [
+        {
+          category: 'FOOD',
+          name: 'Alimentação',
+          planned: 100,
+          spent: 50,
+          remaining: 50,
+          usagePercentage: 50,
+        },
+      ],
+    });
+
+    expect(result!.summary.balance).toBe(150);
+    expect(result!.summary.totalIncome).toBe(200);
+    expect(result!.summary.budget.referenceMonth).toBe('2026-08');
+    expect(result!.summary.monthlyTrend[0].referenceMonth).toBe('2026-08');
+    expect(result!.recentTransactions.map((transaction) => transaction.description)).toEqual([
+      'Mercado',
+      'Salário',
+    ]);
+    expect(result!.categoryTotals[0]).toMatchObject({ name: 'Alimentação', amount: 50 });
   });
 
   it('sends finance mutations only through versioned BFF endpoints', () => {

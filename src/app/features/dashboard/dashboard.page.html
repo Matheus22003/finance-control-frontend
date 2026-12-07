@@ -6,13 +6,46 @@
       <p>Aqui está o resumo da sua vida financeira.</p>
     </div>
     <div class="header-actions">
-      <button class="month-selector" type="button" aria-label="Selecionar mês">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M5 4v3m14-3v3M4 9h16M4 6h16v14H4V6Z" />
-        </svg>
-        <span>{{ referenceMonth }}</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg>
-      </button>
+      <div class="month-selector-control" #monthSelectorContainer>
+        <button
+          #monthSelectorButton
+          class="month-selector"
+          type="button"
+          [attr.aria-label]="'Selecionar mês. Período selecionado: ' + referenceMonth()"
+          aria-haspopup="dialog"
+          aria-controls="dashboard-month-picker"
+          [attr.aria-expanded]="monthPickerOpen()"
+          (click)="toggleMonthPicker()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 4v3m14-3v3M4 9h16M4 6h16v14H4V6Z" />
+          </svg>
+          <span>{{ referenceMonth() }}</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg>
+        </button>
+        @if (monthPickerOpen()) {
+          <div
+            id="dashboard-month-picker"
+            class="month-picker-panel"
+            role="dialog"
+            aria-labelledby="dashboard-month-picker-title"
+            (keydown.escape)="closeMonthPicker()"
+          >
+            <h2 id="dashboard-month-picker-title">Selecionar mês</h2>
+            <label for="dashboard-month-input">Mês de referência</label>
+            <input
+              #monthPickerInput
+              id="dashboard-month-input"
+              type="month"
+              [value]="selectedMonth()"
+              (change)="selectMonth($event)"
+            />
+            <button class="secondary-button" type="button" (click)="closeMonthPicker()">
+              Fechar
+            </button>
+          </div>
+        }
+      </div>
       <a class="primary-button" routerLink="/finance">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         Adicionar lançamento
@@ -405,7 +438,7 @@
             <h2>Fluxo do mês</h2>
             <p>Receitas e despesas atuais</p>
           </div>
-          <span class="period-badge">{{ referenceMonth }}</span>
+          <span class="period-badge">{{ referenceMonth() }}</span>
         </header>
         <div class="flow-chart" aria-label="Comparação entre receitas e despesas">
           <div class="chart-amounts">

@@ -125,6 +125,81 @@ test.describe('Acessibilidade visual no desktop', () => {
 
     await logout(page);
   });
+
+  test('abre o seletor do dashboard e aplica outro mês sem alterar dados financeiros', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(45_000);
+    await page.setViewportSize(desktopViewport);
+    await loginAsDemo(page);
+
+    const previousMonth = new Date();
+    previousMonth.setDate(1);
+    previousMonth.setMonth(previousMonth.getMonth() - 1);
+    const selectedMonth =
+      String(previousMonth.getFullYear()) +
+      '-' +
+      String(previousMonth.getMonth() + 1).padStart(2, '0');
+    const selectedMonthLabel = new Intl.DateTimeFormat('pt-BR', {
+      month: 'long',
+      year: 'numeric',
+    }).format(previousMonth);
+    const selector = page.getByRole('button', { name: /Selecionar mês/ });
+
+    await selector.click();
+    const picker = page.getByRole('dialog', { name: 'Selecionar mês' });
+    await expect(picker).toBeVisible();
+    await expectInsideViewport(picker, desktopViewport);
+    const monthInput = picker.getByLabel('Mês de referência');
+    await expect(monthInput).toBeFocused();
+    await page.screenshot({
+      path: testInfo.outputPath('dashboard-month-picker-open.png'),
+      animations: 'disabled',
+    });
+
+    const financialMutations: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api/v1/finance/') && request.method() !== 'GET') {
+        financialMutations.push(request.method() + ' ' + request.url());
+      }
+    });
+
+    const selectedSummary = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === '/api/v1/finance/summary' &&
+        url.searchParams.get('month') === selectedMonth
+      );
+    });
+    const selectedTrend = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === '/api/v1/finance/trends' && url.searchParams.get('month') === selectedMonth
+      );
+    });
+    const selectedBudget = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === '/api/v1/finance/budgets' &&
+        url.searchParams.get('month') === selectedMonth
+      );
+    });
+
+    await monthInput.fill(selectedMonth);
+    await Promise.all([selectedSummary, selectedTrend, selectedBudget]);
+    await expect(selector).toContainText(selectedMonthLabel);
+    await expect(picker).toBeHidden();
+    await expect(page.getByText('Saldo do mês', { exact: true })).toBeVisible();
+    await expect(selector).toBeFocused();
+    expect(financialMutations).toEqual([]);
+
+    await selector.press('Enter');
+    await expect(picker).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(picker).toBeHidden();
+    await expect(selector).toBeFocused();
+    await logout(page);
+  });
 });
 
 test.describe('Layout mobile com entrada por toque', () => {

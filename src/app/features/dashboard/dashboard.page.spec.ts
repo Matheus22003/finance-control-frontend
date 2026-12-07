@@ -139,7 +139,11 @@ describe('DashboardPage', () => {
           { severity: 'POSITIVE', title: 'Resultado positivo', description: 'Saldo saudável.' },
         ],
         debtInsights: [
-          { severity: 'INFO', title: 'Posição nas dívidas', description: 'Você tem valores a receber.' },
+          {
+            severity: 'INFO',
+            title: 'Posição nas dívidas',
+            description: 'Você tem valores a receber.',
+          },
         ],
         recommendations: ['Continue acompanhando os lançamentos.'],
       }),
@@ -182,6 +186,40 @@ describe('DashboardPage', () => {
 
     expect(api.confirmDebtPayment).toHaveBeenCalledWith('debt-id', 'payment-id');
     expect(notifications.setCount).toHaveBeenCalledWith(1);
+  });
+
+  it('opens the month picker, applies the selected month, and restores keyboard focus', () => {
+    const fixture = TestBed.createComponent(DashboardPage);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const selector = element.querySelector<HTMLButtonElement>('.month-selector')!;
+
+    selector.click();
+    fixture.detectChanges();
+
+    const dialog = element.querySelector<HTMLElement>('[role="dialog"]')!;
+    const monthInput = dialog.querySelector<HTMLInputElement>('input[type="month"]')!;
+    expect(selector.getAttribute('aria-expanded')).toBe('true');
+    expect(monthInput).toBe(document.activeElement);
+
+    monthInput.value = '2026-11';
+    monthInput.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(api.getDashboard).toHaveBeenLastCalledWith('2026-11');
+    expect(selector.textContent).toContain('novembro de 2026');
+    expect(selector.getAttribute('aria-expanded')).toBe('false');
+    expect(selector).toBe(document.activeElement);
+
+    selector.click();
+    fixture.detectChanges();
+    element
+      .querySelector<HTMLElement>('[role="dialog"]')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+
+    expect(element.querySelector('[role="dialog"]')).toBeNull();
+    expect(selector).toBe(document.activeElement);
   });
 
   it('confirms a simplified settlement transfer from the dashboard', () => {

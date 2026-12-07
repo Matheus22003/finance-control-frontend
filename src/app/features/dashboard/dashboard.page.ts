@@ -1,9 +1,19 @@
 import { CurrencyPipe, DatePipe, DecimalPipe, PercentPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  HostListener,
+  inject,
+  signal,
+  ViewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 
 import {
   CategoryTotal,
@@ -46,9 +56,11 @@ interface AiChatMessage {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardPage {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly api = inject(FinanceControlApiService);
   private readonly debtNotifications = inject(DebtNotificationsService);
   private readonly notificationCenter = inject(NotificationCenterService);
+  private dashboardRequest?: Subscription;
 
   protected readonly data = signal<DashboardViewData | null>(null);
   protected readonly isLoading = signal(true);
@@ -64,19 +76,26 @@ export class DashboardPage {
   protected readonly aiConversation = signal<AiChatMessage[]>([]);
   protected readonly isAskingAi = signal(false);
   protected readonly aiQuestionError = signal<string | null>(null);
+  protected readonly selectedMonth = signal(this.currentMonth());
+  protected readonly monthPickerOpen = signal(false);
   protected readonly suggestedQuestions = signal<string[]>([
     'Quem ainda me deve dinheiro?',
     'De onde acumulei minhas dívidas?',
     'Quanto gastei com alimentação?',
     'Consigo atingir minha meta?',
   ]);
-  protected readonly referenceMonthValue = `${new Date().getFullYear()}-${String(
-    new Date().getMonth() + 1,
-  ).padStart(2, '0')}`;
-  protected readonly referenceMonth = new Intl.DateTimeFormat('pt-BR', {
-    month: 'long',
-    year: 'numeric',
-  }).format(new Date());
+  protected readonly referenceMonth = computed(() => this.monthTitle(this.selectedMonth()));
+
+  @ViewChild('monthSelectorContainer')
+  private monthSelectorContainer?: ElementRef<HTMLElement>;
+
+  @ViewChild('monthSelectorButton')
+  private monthSelectorButton?: ElementRef<HTMLButtonElement>;
+
+  @ViewChild('monthPickerInput')
+  set monthPickerInput(input: ElementRef<HTMLInputElement> | undefined) {
+    input?.nativeElement.focus();
+  }
 
   protected readonly balanceTrend = computed(() => {
     const summary = this.data()?.summary;
@@ -104,13 +123,17 @@ export class DashboardPage {
       .subscribe(() => this.loadDashboard());
   }
 
-  protected loadDashboard(): void {
+  protected loadDashboard(referenceMonth = this.selectedMonth()): void {
+    this.dashboardRequest?.unsubscribe();
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
-    this.api
-      .getDashboard()
-      .pipe(finalize(() => this.isLoading.set(false)))
+    this.dashboardRequest = this.api
+      .getDashboard(referenceMonth)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isLoading.set(false)),
+      )
       .subscribe({
         next: (data) => {
           this.data.set(data);
@@ -120,6 +143,48 @@ export class DashboardPage {
         },
         error: (error: unknown) => this.handleError(error),
       });
+  }
+
+  protected toggleMonthPicker(): void {
+    this.monthPickerOpen.update((isOpen) => !isOpen);
+  }
+
+  protected closeMonthPicker(restoreFocus = true): void {
+    this.monthPickerOpen.set(false);
+    if (restoreFocus) {
+      this.monthSelectorButton?.nativeElement.focus();
+    }
+  }
+
+  protected selectMonth(event: Event): void {
+    const month = (event.target as HTMLInputElement).value;
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+      return;
+    }
+
+    this.closeMonthPicker();
+    if (month === this.selectedMonth()) {
+      return;
+    }
+
+    this.selectedMonth.set(month);
+    this.aiAnalysis.set(null);
+    this.aiError.set(null);
+    this.loadDashboard(month);
+  }
+
+  @HostListener('document:pointerdown', ['$event'])
+  protected closeMonthPickerOnOutsidePointer(event: PointerEvent): void {
+    const container = this.monthSelectorContainer?.nativeElement;
+    const target = event.target;
+    if (
+      this.monthPickerOpen() &&
+      container &&
+      target instanceof Node &&
+      !container.contains(target)
+    ) {
+      this.closeMonthPicker(false);
+    }
   }
 
   protected categoryIcon(category: FinanceCategory, name?: string): string {
@@ -148,6 +213,18 @@ export class DashboardPage {
     return new Intl.DateTimeFormat('pt-BR', { month: 'short' })
       .format(new Date(year, month - 1, 1))
       .replace('.', '');
+  }
+
+  private currentMonth(): string {
+    const now = new Date();
+    return String(now.getFullYear()) + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  }
+
+  private monthTitle(referenceMonth: string): string {
+    const [year, month] = referenceMonth.split('-').map(Number);
+    return new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(
+      new Date(year, month - 1, 1),
+    );
   }
 
   protected budgetBarWidth(category: BudgetCategoryResponse): number {
@@ -219,7 +296,7 @@ export class DashboardPage {
     this.isAnalyzing.set(true);
     this.aiError.set(null);
     this.api
-      .analyzeFinancialLife(this.referenceMonthValue)
+      .analyzeFinancialLife(this.selectedMonth())
       .pipe(finalize(() => this.isAnalyzing.set(false)))
       .subscribe({
         next: (analysis) => this.aiAnalysis.set(analysis),
