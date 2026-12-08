@@ -619,8 +619,11 @@
       <form [formGroup]="transactionForm" (ngSubmit)="saveTransaction()" novalidate>
         @if (editingTransaction()) {
           <div class="editing-kind">
-            <span>Tipo</span>
-            <strong>{{ editingTransaction()?.kind === 'income' ? 'Receita' : 'Despesa' }}</strong>
+            <label for="transaction-kind">Tipo</label>
+            <select id="transaction-kind" formControlName="kind">
+              <option value="income">Receita</option>
+              <option value="expense">Despesa</option>
+            </select>
           </div>
         } @else {
           <div class="kind-selector" aria-label="Tipo de lançamento">

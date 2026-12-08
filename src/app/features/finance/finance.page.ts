@@ -30,6 +30,8 @@ import {
   RecentTransaction,
   RecurrenceFrequency,
   RecurringTransactionResponse,
+  TransactionConversionRequest,
+  TransactionConversionResponse,
 } from '../../core/api/api.models';
 import { FinanceControlApiService } from '../../core/api/finance-control-api.service';
 import { NotificationCenterService } from '../../core/notifications/notification-center.service';
@@ -316,7 +318,12 @@ export class FinancePage implements OnDestroy {
     this.isSaving.set(true);
     request$.pipe(finalize(() => this.isSaving.set(false))).subscribe({
       next: (saved) => {
-        this.storeSavedTransaction(formValue.kind, saved);
+        if ('sourceId' in saved) {
+          this.storeConvertedTransaction(saved);
+          this.loadTransactions();
+        } else {
+          this.storeSavedTransaction(formValue.kind, saved);
+        }
         this.isFormOpen.set(false);
         this.editingTransaction.set(null);
         this.showSuccess(
@@ -856,7 +863,17 @@ export class FinancePage implements OnDestroy {
     baseRequest: IncomeRequest,
     category: FinanceCategory,
     editing: RecentTransaction | null,
-  ): Observable<IncomeResponse | ExpenseResponse> {
+  ): Observable<IncomeResponse | ExpenseResponse | TransactionConversionResponse> {
+    if (editing && editing.kind !== kind) {
+      const conversionRequest: TransactionConversionRequest = {
+        sourceType: editing.kind === 'income' ? 'INCOME' : 'EXPENSE',
+        targetType: kind === 'income' ? 'INCOME' : 'EXPENSE',
+        ...baseRequest,
+        category: kind === 'expense' ? category : null,
+      };
+      return this.api.convertTransaction(editing.id, conversionRequest);
+    }
+
     if (kind === 'income') {
       return editing
         ? this.api.updateIncome(editing.id, baseRequest)
@@ -867,6 +884,49 @@ export class FinancePage implements OnDestroy {
     return editing
       ? this.api.updateExpense(editing.id, expenseRequest)
       : this.api.createExpense(expenseRequest);
+  }
+
+  private storeConvertedTransaction(saved: TransactionConversionResponse): void {
+    if (saved.sourceType === 'INCOME') {
+      this.incomes.update((items) => items.filter((item) => item.id !== saved.sourceId));
+    } else {
+      this.expenses.update((items) => items.filter((item) => item.id !== saved.sourceId));
+    }
+
+    if (saved.type === 'INCOME') {
+      this.incomes.update((items) =>
+        this.upsert(items, {
+          id: saved.id,
+          description: saved.description,
+          amount: saved.amount,
+          transactionDate: saved.transactionDate,
+          createdAt: saved.createdAt,
+          updatedAt: saved.updatedAt,
+          recurringTransactionId: saved.recurringTransactionId,
+          goalAllocatedAmount: 0,
+          goalAvailableAmount: saved.amount,
+        }),
+      );
+      return;
+    }
+
+    const category = saved.category;
+    if (category !== null) {
+      this.expenses.update((items) =>
+        this.upsert(items, {
+          id: saved.id,
+          description: saved.description,
+          amount: saved.amount,
+          transactionDate: saved.transactionDate,
+          createdAt: saved.createdAt,
+          updatedAt: saved.updatedAt,
+          recurringTransactionId: saved.recurringTransactionId,
+          category,
+          goalAllocatedAmount: 0,
+          goalAvailableAmount: 0,
+        }),
+      );
+    }
   }
 
   private storeSavedTransaction(

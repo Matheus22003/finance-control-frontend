@@ -148,6 +148,28 @@ export interface ExpenseResponse extends IncomeResponse {
   category: FinanceCategory;
 }
 
+export type FinanceTransactionType = 'INCOME' | 'EXPENSE';
+
+export interface TransactionConversionRequest extends IncomeRequest {
+  sourceType: FinanceTransactionType;
+  targetType: FinanceTransactionType;
+  category: FinanceCategory | null;
+}
+
+export interface TransactionConversionResponse {
+  sourceId: string;
+  sourceType: FinanceTransactionType;
+  id: string;
+  type: FinanceTransactionType;
+  description: string;
+  amount: number;
+  transactionDate: string;
+  category: FinanceCategory | null;
+  recurringTransactionId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type FinanceCategory = string;
 
 export interface FinanceTransactionFilters {
