@@ -139,7 +139,11 @@ describe('DashboardPage', () => {
           { severity: 'POSITIVE', title: 'Resultado positivo', description: 'Saldo saudável.' },
         ],
         debtInsights: [
-          { severity: 'INFO', title: 'Posição nas dívidas', description: 'Você tem valores a receber.' },
+          {
+            severity: 'INFO',
+            title: 'Posição nas dívidas',
+            description: 'Você tem valores a receber.',
+          },
         ],
         recommendations: ['Continue acompanhando os lançamentos.'],
       }),
@@ -182,6 +186,77 @@ describe('DashboardPage', () => {
 
     expect(api.confirmDebtPayment).toHaveBeenCalledWith('debt-id', 'payment-id');
     expect(notifications.setCount).toHaveBeenCalledWith(1);
+  });
+
+  it('opens the month grid, applies the selected month, and restores keyboard focus', () => {
+    const fixture = TestBed.createComponent(DashboardPage);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const selector = element.querySelector<HTMLButtonElement>('.month-selector')!;
+    const previousMonth = new Date();
+    previousMonth.setDate(1);
+    previousMonth.setMonth(previousMonth.getMonth() - 1);
+    const selectedMonth =
+      String(previousMonth.getFullYear()) +
+      '-' +
+      String(previousMonth.getMonth() + 1).padStart(2, '0');
+    const selectedMonthLabel = new Intl.DateTimeFormat('pt-BR', {
+      month: 'long',
+      year: 'numeric',
+    }).format(previousMonth);
+    const selectedMonthTitle =
+      selectedMonthLabel.charAt(0).toLocaleUpperCase('pt-BR') + selectedMonthLabel.slice(1);
+
+    selector.click();
+    fixture.detectChanges();
+
+    const dialog = element.querySelector<HTMLElement>('[role="dialog"]')!;
+    const visibleMonths = [
+      ...dialog.querySelectorAll<HTMLButtonElement>('.month-picker-grid button'),
+    ].map((button) => button.textContent?.trim());
+    expect(selector.getAttribute('aria-expanded')).toBe('true');
+    expect(dialog.querySelector('input[type="month"]')).toBeNull();
+    expect(visibleMonths).toEqual([
+      'Jan',
+      'Fev',
+      'Mar',
+      'Abr',
+      'Mai',
+      'Jun',
+      'Jul',
+      'Ago',
+      'Set',
+      'Out',
+      'Nov',
+      'Dez',
+    ]);
+    expect(dialog.querySelector('[aria-pressed="true"]')).not.toBeNull();
+
+    if (previousMonth.getFullYear() < new Date().getFullYear()) {
+      dialog.querySelector<HTMLButtonElement>('[aria-label="Ano anterior"]')?.click();
+    }
+    fixture.detectChanges();
+    const targetMonth = [
+      ...dialog.querySelectorAll<HTMLButtonElement>('.month-picker-grid button'),
+    ].find((button) => button.getAttribute('aria-label') === selectedMonthTitle);
+    expect(targetMonth).toBeDefined();
+    targetMonth?.click();
+    fixture.detectChanges();
+
+    expect(api.getDashboard).toHaveBeenLastCalledWith(selectedMonth);
+    expect(selector.textContent).toContain(selectedMonthTitle);
+    expect(selector.getAttribute('aria-expanded')).toBe('false');
+    expect(selector).toBe(document.activeElement);
+
+    selector.click();
+    fixture.detectChanges();
+    element
+      .querySelector<HTMLElement>('[role="dialog"]')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+
+    expect(element.querySelector('[role="dialog"]')).toBeNull();
+    expect(selector).toBe(document.activeElement);
   });
 
   it('confirms a simplified settlement transfer from the dashboard', () => {

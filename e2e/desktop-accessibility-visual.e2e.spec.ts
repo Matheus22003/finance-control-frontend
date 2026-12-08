@@ -125,6 +125,135 @@ test.describe('Acessibilidade visual no desktop', () => {
 
     await logout(page);
   });
+
+  test('abre o seletor do dashboard e aplica outro mês sem alterar dados financeiros', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(45_000);
+    await page.setViewportSize(desktopViewport);
+    await loginAsDemo(page);
+
+    const previousMonth = new Date();
+    previousMonth.setDate(1);
+    previousMonth.setMonth(previousMonth.getMonth() - 1);
+    const selectedMonth =
+      String(previousMonth.getFullYear()) +
+      '-' +
+      String(previousMonth.getMonth() + 1).padStart(2, '0');
+    const selectedMonthLabel = new Intl.DateTimeFormat('pt-BR', {
+      month: 'long',
+      year: 'numeric',
+    }).format(previousMonth);
+    const selectedMonthTitle =
+      selectedMonthLabel.charAt(0).toLocaleUpperCase('pt-BR') + selectedMonthLabel.slice(1);
+    const selector = page.getByRole('button', {
+      name: /^Selecionar mês\. Período selecionado:/,
+    });
+
+    await selector.click();
+    const picker = page.getByRole('dialog', { name: 'Selecionar mês' });
+    await expect(picker).toBeVisible();
+    await expectInsideViewport(picker, desktopViewport);
+    await expect(selector).toBeFocused();
+    if (previousMonth.getFullYear() < new Date().getFullYear()) {
+      await picker.getByRole('button', { name: 'Ano anterior' }).click();
+    }
+    const monthButton = picker.getByRole('button', { name: selectedMonthTitle, exact: true });
+    await expect(monthButton).toBeVisible();
+    await expect(monthButton).toHaveAttribute('aria-pressed', 'false');
+    await page.screenshot({
+      path: testInfo.outputPath('dashboard-month-picker-open.png'),
+      animations: 'disabled',
+    });
+
+    const financialMutations: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api/v1/finance/') && request.method() !== 'GET') {
+        financialMutations.push(request.method() + ' ' + request.url());
+      }
+    });
+
+    const selectedSummary = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === '/api/v1/finance/summary' &&
+        url.searchParams.get('month') === selectedMonth
+      );
+    });
+    const selectedTrend = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === '/api/v1/finance/trends' && url.searchParams.get('month') === selectedMonth
+      );
+    });
+    const selectedBudget = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === '/api/v1/finance/budgets' &&
+        url.searchParams.get('month') === selectedMonth
+      );
+    });
+    const lastDay = new Date(
+      previousMonth.getFullYear(),
+      previousMonth.getMonth() + 1,
+      0,
+    ).getDate();
+    const selectedIncomes = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === '/api/v1/finance/incomes' &&
+        url.searchParams.get('from') === selectedMonth + '-01' &&
+        url.searchParams.get('to') === selectedMonth + '-' + String(lastDay).padStart(2, '0')
+      );
+    });
+    const selectedExpenses = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === '/api/v1/finance/expenses' &&
+        url.searchParams.get('from') === selectedMonth + '-01' &&
+        url.searchParams.get('to') === selectedMonth + '-' + String(lastDay).padStart(2, '0')
+      );
+    });
+
+    await monthButton.press('Enter');
+    const [summaryResponse, trendResponse, budgetResponse] = await Promise.all([
+      selectedSummary,
+      selectedTrend,
+      selectedBudget,
+      selectedIncomes,
+      selectedExpenses,
+    ]);
+    const monthSummary = (await summaryResponse.json()) as {
+      referenceMonth: string;
+      balance: number;
+      totalIncome: number;
+      totalExpenses: number;
+    };
+    const monthTrend = (await trendResponse.json()) as { referenceMonth: string };
+    const monthBudget = (await budgetResponse.json()) as { referenceMonth: string };
+    await expect(selector).toContainText(selectedMonthTitle);
+    await expect(picker).toBeHidden();
+    const summaryCards = page.locator('.summary-grid').first().locator('.summary-card');
+    const summaryValue = (label: string) =>
+      summaryCards.filter({ has: page.getByText(label, { exact: true }) }).locator('strong');
+    const currency = (value: number) =>
+      new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+    await expect(summaryValue('Saldo do mês')).toContainText(currency(monthSummary.balance));
+    await expect(summaryValue('Receitas')).toContainText(currency(monthSummary.totalIncome));
+    await expect(summaryValue('Despesas')).toContainText(currency(monthSummary.totalExpenses));
+    expect(monthSummary.referenceMonth).toBe(selectedMonth);
+    expect(monthBudget.referenceMonth).toBe(selectedMonth);
+    expect(monthTrend.referenceMonth).toBe(selectedMonth);
+    await expect(selector).toBeFocused();
+    expect(financialMutations).toEqual([]);
+
+    await selector.press('Enter');
+    await expect(picker).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(picker).toBeHidden();
+    await expect(selector).toBeFocused();
+    await logout(page);
+  });
 });
 
 test.describe('Layout mobile com entrada por toque', () => {

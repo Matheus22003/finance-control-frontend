@@ -27,6 +27,19 @@ export interface FinanceTrendMonth {
   balance: number;
 }
 
+export interface FinanceSummaryResponse {
+  referenceMonth: string;
+  totalIncome: number;
+  totalExpenses: number;
+  balance: number;
+}
+
+export interface FinanceTrendResponse {
+  referenceMonth: string;
+  months: number;
+  items: FinanceTrendMonth[];
+}
+
 export interface DashboardBudgetAlert extends BudgetCategoryResponse {
   severity: 'WARNING' | 'CRITICAL';
 }
