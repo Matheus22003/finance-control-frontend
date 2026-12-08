@@ -1241,9 +1241,7 @@
 }
 
 .editing-kind select {
-  padding: 0;
-  border: 0;
-  background: transparent;
+  border: 1px solid var(--border-subtle);
   color: var(--text-primary);
   font: inherit;
   font-weight: 700;
