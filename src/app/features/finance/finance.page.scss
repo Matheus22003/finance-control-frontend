@@ -1227,14 +1227,32 @@
 
 .editing-kind {
   display: flex;
-  min-height: 46px;
-  padding: 0 13px;
+  padding: 11px 13px;
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
   align-items: center;
   justify-content: space-between;
   background: var(--background-subtle);
   font-size: 0.78rem;
+}
+
+.editing-kind label {
+  color: var(--text-secondary);
+}
+
+.editing-kind select {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 700;
+  text-align: right;
+}
+
+.editing-kind select:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: 2px;
 }
 
 .recurrence-fields {
@@ -1300,10 +1318,6 @@
 .switch-field small {
   color: var(--text-secondary);
   font-size: 0.64rem;
-}
-
-.editing-kind span {
-  color: var(--text-secondary);
 }
 
 .form-grid {

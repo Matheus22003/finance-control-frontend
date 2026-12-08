@@ -291,6 +291,41 @@ describe('FinanceControlApiService', () => {
     deleteExpense.flush(null);
   });
 
+  it('converts a finance transaction through the atomic BFF endpoint', () => {
+    const request = {
+      sourceType: 'EXPENSE' as const,
+      targetType: 'INCOME' as const,
+      description: 'Mercado',
+      amount: 125.4,
+      transactionDate: '2026-08-01',
+      category: null,
+    };
+    let convertedId = '';
+
+    service.convertTransaction('expense-id', request).subscribe((response) => {
+      convertedId = response.id;
+    });
+
+    const conversion = httpTesting.expectOne('/api/v1/finance/transactions/expense-id/conversion');
+    expect(conversion.request.method).toBe('POST');
+    expect(conversion.request.body).toEqual(request);
+    conversion.flush({
+      sourceId: 'expense-id',
+      sourceType: 'EXPENSE',
+      id: 'converted-income-id',
+      type: 'INCOME',
+      description: 'Mercado',
+      amount: 125.4,
+      transactionDate: '2026-08-01',
+      category: null,
+      recurringTransactionId: null,
+      createdAt: '2026-08-01T12:00:00Z',
+      updatedAt: '2026-08-01T12:00:00Z',
+    });
+
+    expect(convertedId).toBe('converted-income-id');
+  });
+
   it('sends debt and quick-person mutations only through versioned BFF endpoints', () => {
     const personRequest = { name: 'Ana', email: 'ana@example.com', isCurrentUser: false };
     service.createPerson(personRequest).subscribe();

@@ -68,7 +68,7 @@ describe('FinancePage', () => {
     updateFinanceCategory: vi.fn(),
     deleteFinanceCategory: vi.fn(),
     getIncomeGoalAllocations: vi.fn(),
-    getExpenses: vi.fn(() => of([])),
+    getExpenses: vi.fn(() => of([] as (typeof expense)[])),
     getRecurringTransactions: vi.fn(() => of([])),
     getMonthlyBudget: vi.fn(() =>
       of({
@@ -133,6 +133,7 @@ describe('FinancePage', () => {
     createExpense: vi.fn(() => of(expense)),
     updateExpense: vi.fn(),
     deleteExpense: vi.fn(),
+    convertTransaction: vi.fn(),
     createRecurringTransaction: vi.fn(),
     updateRecurringTransaction: vi.fn(),
     deleteRecurringTransaction: vi.fn(),
@@ -224,6 +225,183 @@ describe('FinancePage', () => {
     );
     expect(element.textContent).toContain('Mercado');
     expect(element.textContent).toContain('Lançamento criado com sucesso.');
+  });
+
+  it('allows changing the transaction type while editing', () => {
+    api.getExpenses.mockReturnValue(of([expense]));
+    const fixture = TestBed.createComponent(FinancePage);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const editButton = element.querySelector<HTMLButtonElement>(
+      'button[aria-label="Editar Mercado"]',
+    );
+    editButton?.click();
+    fixture.detectChanges();
+
+    const kind = element.querySelector<HTMLSelectElement>('#transaction-kind');
+    if (!kind) {
+      throw new Error('The transaction type selector was not rendered.');
+    }
+
+    expect(kind.value).toBe('expense');
+    expect(element.querySelector('#transaction-category')).not.toBeNull();
+
+    kind.value = 'income';
+    kind.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(kind.value).toBe('income');
+    expect(element.querySelector('#transaction-category')).toBeNull();
+    expect(element.querySelector<HTMLInputElement>('#transaction-description')?.value).toBe(
+      'Mercado',
+    );
+
+    kind.value = 'expense';
+    kind.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(element.querySelector<HTMLSelectElement>('#transaction-category')?.value).toBe('FOOD');
+  });
+
+  it('converts an edited expense to income and uses the returned type', () => {
+    const convertedIncome = {
+      ...income,
+      id: 'converted-income-id',
+      description: expense.description,
+      amount: expense.amount,
+      transactionDate: expense.transactionDate,
+      goalAllocatedAmount: 0,
+      goalAvailableAmount: expense.amount,
+    };
+    api.getExpenses.mockReturnValueOnce(of([expense])).mockReturnValueOnce(of([]));
+    api.getIncomes.mockReturnValueOnce(of([])).mockReturnValueOnce(of([convertedIncome]));
+    api.convertTransaction.mockReturnValue(
+      of({
+        sourceId: expense.id,
+        sourceType: 'EXPENSE',
+        id: convertedIncome.id,
+        type: 'INCOME',
+        description: expense.description,
+        amount: expense.amount,
+        transactionDate: expense.transactionDate,
+        category: null,
+        recurringTransactionId: null,
+        createdAt: expense.createdAt,
+        updatedAt: '2026-08-02T12:00:00Z',
+      }),
+    );
+    const fixture = TestBed.createComponent(FinancePage);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    element.querySelector<HTMLButtonElement>('button[aria-label="Editar Mercado"]')?.click();
+    fixture.detectChanges();
+    const kind = element.querySelector<HTMLSelectElement>('#transaction-kind');
+    if (!kind) {
+      throw new Error('The transaction type selector was not rendered.');
+    }
+    kind.value = 'income';
+    kind.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('.transaction-modal button[type="submit"]')?.click();
+    fixture.detectChanges();
+
+    expect(api.convertTransaction).toHaveBeenCalledWith(expense.id, {
+      sourceType: 'EXPENSE',
+      targetType: 'INCOME',
+      description: expense.description,
+      amount: expense.amount,
+      transactionDate: expense.transactionDate,
+      category: null,
+    });
+    expect(api.updateExpense).not.toHaveBeenCalled();
+    expect(api.deleteExpense).not.toHaveBeenCalled();
+    expect(element.querySelector('.transaction-modal')).toBeNull();
+
+    api.updateIncome.mockReturnValue(of(convertedIncome));
+    element.querySelector<HTMLButtonElement>('button[aria-label="Editar Mercado"]')?.click();
+    fixture.detectChanges();
+    expect(element.querySelector<HTMLSelectElement>('#transaction-kind')?.value).toBe('income');
+    element.querySelector<HTMLButtonElement>('.transaction-modal button[type="submit"]')?.click();
+    fixture.detectChanges();
+
+    expect(api.updateIncome).toHaveBeenCalledWith(convertedIncome.id, {
+      description: convertedIncome.description,
+      amount: convertedIncome.amount,
+      transactionDate: convertedIncome.transactionDate,
+    });
+  });
+
+  it('converts an edited income to expense with its selected category', () => {
+    const convertedExpense = {
+      ...expense,
+      id: 'converted-expense-id',
+      description: income.description,
+      amount: income.amount,
+      transactionDate: income.transactionDate,
+      goalAllocatedAmount: 0,
+      goalAvailableAmount: 0,
+    };
+    api.getIncomes.mockReturnValueOnce(of([income])).mockReturnValueOnce(of([]));
+    api.getExpenses.mockReturnValueOnce(of([])).mockReturnValueOnce(of([convertedExpense]));
+    api.convertTransaction.mockReturnValue(
+      of({
+        sourceId: income.id,
+        sourceType: 'INCOME',
+        id: convertedExpense.id,
+        type: 'EXPENSE',
+        description: income.description,
+        amount: income.amount,
+        transactionDate: income.transactionDate,
+        category: 'FOOD',
+        recurringTransactionId: null,
+        createdAt: income.createdAt,
+        updatedAt: '2026-08-06T12:00:00Z',
+      }),
+    );
+    const fixture = TestBed.createComponent(FinancePage);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    element.querySelector<HTMLButtonElement>('button[aria-label="Editar Salário mensal"]')?.click();
+    fixture.detectChanges();
+    const kind = element.querySelector<HTMLSelectElement>('#transaction-kind');
+    if (!kind) {
+      throw new Error('The transaction type selector was not rendered.');
+    }
+    kind.value = 'expense';
+    kind.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('.transaction-modal button[type="submit"]')?.click();
+    fixture.detectChanges();
+
+    expect(api.convertTransaction).toHaveBeenCalledWith(income.id, {
+      sourceType: 'INCOME',
+      targetType: 'EXPENSE',
+      description: income.description,
+      amount: income.amount,
+      transactionDate: income.transactionDate,
+      category: 'FOOD',
+    });
+    expect(api.updateIncome).not.toHaveBeenCalled();
+    expect(api.deleteIncome).not.toHaveBeenCalled();
+    expect(element.querySelector('.transaction-modal')).toBeNull();
+
+    api.updateExpense.mockReturnValue(of(convertedExpense));
+    element.querySelector<HTMLButtonElement>('button[aria-label="Editar Salário mensal"]')?.click();
+    fixture.detectChanges();
+    expect(element.querySelector<HTMLSelectElement>('#transaction-kind')?.value).toBe('expense');
+    expect(element.querySelector<HTMLSelectElement>('#transaction-category')?.value).toBe('FOOD');
+    element.querySelector<HTMLButtonElement>('.transaction-modal button[type="submit"]')?.click();
+    fixture.detectChanges();
+
+    expect(api.updateExpense).toHaveBeenCalledWith(convertedExpense.id, {
+      description: convertedExpense.description,
+      amount: convertedExpense.amount,
+      transactionDate: convertedExpense.transactionDate,
+      category: convertedExpense.category,
+    });
   });
 
   it('creates a financial goal through the BFF facade', () => {

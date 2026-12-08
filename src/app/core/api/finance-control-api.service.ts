@@ -19,6 +19,8 @@ import {
   FinanceCategory,
   FinanceCategoryRequest,
   FinanceCategoryResponse,
+  TransactionConversionRequest,
+  TransactionConversionResponse,
   FinancialGoalRequest,
   FinancialGoalResponse,
   FinancialGoalContributionRequest,
@@ -351,6 +353,16 @@ export class FinanceControlApiService {
 
   deleteExpense(id: string): Observable<void> {
     return this.http.delete<void>(`/api/v1/finance/expenses/${id}`);
+  }
+
+  convertTransaction(
+    id: string,
+    request: TransactionConversionRequest,
+  ): Observable<TransactionConversionResponse> {
+    return this.http.post<TransactionConversionResponse>(
+      `/api/v1/finance/transactions/${id}/conversion`,
+      request,
+    );
   }
 
   getRecurringTransactions(): Observable<RecurringTransactionResponse[]> {
