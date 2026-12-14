@@ -1,5 +1,5 @@
 import { HttpInterceptorFn } from '@angular/common/http';
-import { defer, from, lastValueFrom } from 'rxjs';
+import { defer, finalize, from, lastValueFrom } from 'rxjs';
 
 const COOKIE_ENDPOINTS = new Set([
   '/api/v1/auth/login',
@@ -18,9 +18,12 @@ export const authSessionInterceptor: HttpInterceptorFn = (request, next) => {
     return next(request);
   }
 
-  return defer(() =>
-    from(
-      navigator.locks.request('finance-control.auth-cookie', () => lastValueFrom(next(request))),
-    ),
-  );
+  return defer(() => {
+    const waiting = new AbortController();
+    return from(
+      navigator.locks.request('finance-control.auth-cookie', { signal: waiting.signal }, () =>
+        lastValueFrom(next(request)),
+      ),
+    ).pipe(finalize(() => waiting.abort()));
+  });
 };

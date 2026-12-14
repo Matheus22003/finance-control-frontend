@@ -30,11 +30,20 @@ describe('AuthService with a shared rotating refresh cookie', () => {
     Object.defineProperty(navigator, 'locks', {
       configurable: true,
       value: {
-        request: vi.fn((name: string, callback: (lock: unknown) => Promise<unknown>) => {
-          const result = released.then(() => callback({ name, mode: 'exclusive' }));
-          released = result.catch(() => undefined);
-          return result;
-        }),
+        request: vi.fn(
+          (
+            name: string,
+            options: { signal: AbortSignal },
+            callback: (lock: unknown) => Promise<unknown>,
+          ) => {
+            const result = released.then(() => {
+              if (options.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+              return callback({ name, mode: 'exclusive' });
+            });
+            released = result.catch(() => undefined);
+            return result;
+          },
+        ),
       },
     });
     TestBed.configureTestingModule({
@@ -197,5 +206,17 @@ describe('AuthService with a shared rotating refresh cookie', () => {
     http.expectOne('/api/v1/auth/refresh').flush(session('fallback-access-token'));
     await initialization;
     expect(firstTab.accessToken()).toBe('fallback-access-token');
+  });
+
+  it('does not send an abandoned login after waiting for another tab to refresh', async () => {
+    const refresh = firstValueFrom(firstTab.refreshAccessToken());
+    const login = secondTab.login({ email: 'qa@example.invalid', password: 'example' }).subscribe();
+    await settleLockQueue();
+    login.unsubscribe();
+    http.expectOne('/api/v1/auth/refresh').flush(session('restored-access-token'));
+    await refresh;
+    await settleLockQueue();
+    http.expectNone('/api/v1/auth/login');
+    expect(secondTab.isAuthenticated()).toBe(false);
   });
 });
