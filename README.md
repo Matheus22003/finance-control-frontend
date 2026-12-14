@@ -1,226 +1,197 @@
-# Finance Control - Frontend
+# Finance Control · Web
 
-SPA Angular do Finance Control. A interface combina controle financeiro pessoal e dívidas compartilhadas, consumindo exclusivamente o BFF.
+[English](README.md) · [Português (Brasil)](README.pt-BR.md)
 
-## Como este repositório se encaixa
+**Personal finance and shared expenses in one desktop-first Angular workspace.**
 
-Este é o cliente web desktop-first do Finance Control. Ele chama somente o
-[`finance-control-bff`](https://github.com/Matheus22003/finance-control-bff) por
-`/api/v1`; nunca acessa Finance Service, Debt Service, bancos ou provedores de IA
-diretamente.
+Track income and spending, plan budgets and goals, and follow shared debts and payment confirmations. This repository contains the web interface; the [Finance Control BFF](https://github.com/Matheus22003/finance-control-bff) owns its public API boundary.
 
-### Mapa do projeto
+[Open the web demo](https://finance-control-frontend-gamma.vercel.app/) · [Architecture and contracts](https://github.com/Matheus22003/finance-control-docs) · [CI workflow](.github/workflows/ci.yml)
 
-| Repositório | Papel |
-|---|---|
-| [`finance-control-frontend`](https://github.com/Matheus22003/finance-control-frontend) | SPA Angular web |
-| [`finance-control-mobile`](https://github.com/Matheus22003/finance-control-mobile) | App nativo Expo Android/iOS |
-| [`finance-control-bff`](https://github.com/Matheus22003/finance-control-bff) | API pública, autenticação e agregação |
-| [`finance-control-finance-service`](https://github.com/Matheus22003/finance-control-finance-service) | Domínio financeiro |
-| [`finance-control-debt-service`](https://github.com/Matheus22003/finance-control-debt-service) | Domínio social e dívidas |
-| [`finance-control-infra`](https://github.com/Matheus22003/finance-control-infra) | Compose, redes e deploy |
-| [`finance-control-docs`](https://github.com/Matheus22003/finance-control-docs) | Arquitetura, operação e roadmap |
+The application interface currently uses Brazilian Portuguese. The demo depends on the hosted BFF and its services; a reachable page does not establish that authenticated flows or external providers are available. Local development accounts are not public demo credentials.
 
-Arquitetura e contratos canônicos ficam no repositório de documentação. Para subir
-um ambiente completo, comece por [`finance-control-infra`](https://github.com/Matheus22003/finance-control-infra).
+## What you can explore
 
-## Stack
+| Area                 | Implemented web journeys                                                                                                                                           | Representative source                                                                                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Financial planning   | Income, expenses, categories, monthly budgets, recurring transactions, goals and contributions, cash-flow projections, and income/expense conversion while editing | [Finance page](src/app/features/finance/finance.page.ts)                                                                                                      |
+| Shared expenses      | Debts and participant shares, payment registration and confirmation/rejection, history, and simplified settlement suggestions and transfers                        | [Debts page](src/app/features/debts/debts.page.ts)                                                                                                            |
+| People and groups    | People directory, friend requests, friendships, and groups                                                                                                         | [Social page](src/app/features/social/social.page.ts), [people page](src/app/features/people/people.page.ts)                                                  |
+| Overview and reports | Dashboard, period reports, CSV export, and on-demand AI analysis/questions through the BFF                                                                         | [Dashboard](src/app/features/dashboard/dashboard.page.ts), [reports](src/app/features/reports/reports.page.ts)                                                |
+| Identity and account | Registration and email confirmation, password recovery, profile/avatar, preferences, account export/deletion, password changes, and session management             | [Auth client](src/app/core/auth/auth.service.ts), [account](src/app/features/account/account.page.ts), [security](src/app/features/security/security.page.ts) |
+| Notifications        | Inbox, unread count, event/channel preferences, SignalR updates, synchronization, and browser Web Push subscription management                                     | [Notification center](src/app/core/notifications/notification-center.service.ts), [Web Push](src/app/core/notifications/web-push-notification.service.ts)     |
 
-- Angular `22.1.0`
-- Angular CLI e build tooling `22.1.2`
-- TypeScript `6.0.2`
-- RxJS `7.8.2`
-- Cliente SignalR `10.0.0`
-- Vitest `4.1.10`
-- Playwright Test `1.62.1`
-- SCSS com design tokens próprios
-- Nginx `1.29.8` no container de produção
-- Node.js `26.4.0` na etapa de build do container
+These links describe implementation, not a certification of every flow in the hosted demo. Settlement suggestions and confirmations record application state; they do not transfer money through a payment provider. AI, email, and push delivery depend on BFF configuration and their external dependencies.
 
-Todas as dependências estão fixadas em versões exatas no `package.json` e no `package-lock.json`.
+## Architecture: BFF first
 
-## Arquitetura do frontend
+The Angular client sends application API requests exclusively to relative `/api/v1` routes. It does not connect to Finance, Debt, their databases, or an AI provider directly.
 
-O dashboard oferece análise sob demanda, combinando fluxo mensal e raio-X das dívidas exclusivamente por `POST /api/v1/ai/analyze` no BFF. A seção possui estados de carregamento e limite de uso, além de layout responsivo e compatível com dark mode.
+```mermaid
+flowchart LR
+  Web[Angular Web] -->|/api/v1| BFF[ASP.NET Core BFF]
+  Mobile[Expo Mobile] -->|/api/v1| BFF
+  BFF --> Finance[Java / Spring Boot Finance]
+  BFF --> Debt[ASP.NET Core Debt]
+  BFF --> BffDb[(BFF PostgreSQL)]
+  Finance --> FinanceDb[(Finance PostgreSQL)]
+  Debt --> DebtDb[(Debt PostgreSQL)]
+  BFF --> AI[Configured AI provider]
+```
 
-Na mesma seção, o usuário pode fazer perguntas simples por `POST /api/v1/ai/ask`, como “quem ainda me deve pela comida?” ou “de onde acumulei minhas dívidas?”. A conversa existe apenas na memória da página e é descartada ao recarregar.
+The diagram shows responsibility boundaries, not the current database hosting location. Deployment and database operations belong to [Infrastructure](https://github.com/Matheus22003/finance-control-infra); contracts and engineering decisions live in [Docs](https://github.com/Matheus22003/finance-control-docs).
 
-- Standalone components e rotas lazy.
-- Signals para estado local da interface.
-- JWT mantido somente em memória; a sessão é restaurada por refresh cookie HttpOnly.
-- Interceptor adiciona o Bearer token somente em chamadas `/api/*`.
-- Guard protege todas as rotas autenticadas.
-- Tema `light`, `dark` ou baseado no dispositivo.
-- Web desktop-first; o layout responsivo atual é apenas um fallback seguro para
-  navegador móvel, sem meta de paridade com o futuro aplicativo nativo.
-- Nenhuma chamada direta ao Finance Service ou Debt Service.
-- Central de notificações persistente com atualização via SignalR, reconexão automática, sincronização deduplicada, preferências por evento/canal e Web Push instalável.
-- Tela de Finanças com filtro mensal, categorias padrão e personalizadas, limites de orçamento, lançamentos semanais, mensais ou anuais, metas financeiras com aportes manuais ou vinculados ao saldo disponível de receitas, detalhamento de como cada receita foi distribuída e projeção de caixa para seis meses.
+### Decisions and trade-offs
 
-## Rotas
+- **One public API boundary:** the BFF centralizes identity and composes domain data. The web stays independent of internal service addresses, while each operation still depends on the BFF and the required downstream services.
+- **Session state in memory:** the [auth service](src/app/core/auth/auth.service.ts) keeps the access token in memory and restores the session through the BFF refresh endpoint and its HttpOnly cookie. The [interceptor](src/app/core/auth/auth.interceptor.ts) adds Bearer authentication only to protected relative `/api/` requests. Route guards control navigation; server authorization remains the BFF's responsibility.
+- **Standalone components and lazy routes:** [routing](src/app/app.routes.ts) splits features, while Angular signals hold local interface state. This is an implementation choice, not a measured performance claim.
+- **Notifications trigger fresh reads:** SignalR events and synchronization help the interface reload canonical BFF data. Reconnection does not guarantee uninterrupted delivery. On `.vercel.app` hosts, [deployment configuration](src/app/core/config/deployment.config.ts) selects Long Polling because the external rewrite does not support WebSocket upgrades. A custom hostname does not automatically match this rule.
+- **A dedicated desktop web experience:** SCSS tokens, light/dark/system themes, and responsive layouts coexist with a separate native mobile client. Feature or platform parity is not assumed.
 
-| Caminho            | Acesso  | Tela                                                         |
-| ------------------ | ------- | ------------------------------------------------------------ |
-| `/login`           | Público | Autenticação demonstrativa                                   |
-| `/register`        | Público | Cadastro com confirmação de e-mail                           |
-| `/confirm-email`   | Público | Ativação da conta pelo link recebido                         |
-| `/forgot-password` | Público | Solicitação de recuperação                                   |
-| `/reset-password`  | Público | Definição da nova senha                                      |
-| `/dashboard`       | JWT     | Visão geral, metas, tendência, orçamento e projeção agregada |
-| `/finance`         | JWT     | Receitas, despesas, orçamento, recorrências, metas e aportes |
-| `/debts`           | JWT     | CRUD, divisão por cotas e pagamentos simplificados           |
-| `/people`          | JWT     | Pessoas participantes                                        |
-| `/security`        | JWT     | Troca de senha e gestão de sessões                           |
+## Stack and code map
 
-Em `/account`, o usuário autenticado gerencia perfil, preferências, avatar, exportação e exclusão segura da conta.
+| Layer                | Version or implementation                                                     |
+| -------------------- | ----------------------------------------------------------------------------- |
+| UI and build         | Angular / Angular CLI `22.2.6`, standalone components, signals, SCSS          |
+| Language and streams | TypeScript `6.0.2`, RxJS `7.8.2`                                              |
+| Notifications        | SignalR client `10.0.0`, Angular service worker `22.2.6`                      |
+| Tests                | Vitest `4.1.12`, Playwright `1.62.1` with Chromium                            |
+| Reference toolchain  | Node.js `26.4.0` in CI/Docker; `npm@11.17.0` declared in the package manifest |
+| Container serving    | Nginx `1.29.8`; base images pinned by digest in the Dockerfile                |
 
-Na zona de perigo, a interface apresenta as pendências retornadas pelo BFF e só habilita a exclusão depois da senha e da confirmação `EXCLUIR`.
+[package.json](package.json) and [package-lock.json](package-lock.json) are the dependency sources of truth. [Dockerfile](Dockerfile) and [CI](.github/workflows/ci.yml) define their own execution environments.
 
-## Desenvolvimento local
+| Path                | Responsibility                                                           |
+| ------------------- | ------------------------------------------------------------------------ |
+| `src/app/core/`     | BFF API clients, authentication, notifications, theme, and configuration |
+| `src/app/features/` | Routed product journeys                                                  |
+| `src/app/layout/`   | Application shell and navigation                                         |
+| `src/app/shared/`   | Reusable interface components, directives, and helpers                   |
+| `e2e/`              | Browser integration scenarios                                            |
+| `scripts/`          | Isolated E2E runner                                                      |
 
-Com o ambiente Docker dos backends disponível em `http://localhost:8080`:
+## Routes
+
+The table follows [app.routes.ts](src/app/app.routes.ts). Authenticated routes are children of the guarded application shell; unknown paths redirect through the default route.
+
+| Path                    | Access                  | Purpose                                    |
+| ----------------------- | ----------------------- | ------------------------------------------ |
+| `/login`                | Public, anonymous guard | Sign in                                    |
+| `/register`             | Public, anonymous guard | Create an account                          |
+| `/confirm-email`        | Public                  | Confirm account email                      |
+| `/confirm-email-change` | Public                  | Confirm a new email address                |
+| `/forgot-password`      | Public                  | Request password recovery                  |
+| `/reset-password`       | Public                  | Set a new password                         |
+| `/dashboard`            | Authenticated           | Overview and AI interactions               |
+| `/finance`              | Authenticated           | Transactions and planning                  |
+| `/debts`                | Authenticated           | Shared debts and payments                  |
+| `/reports`              | Authenticated           | Period reports and CSV export              |
+| `/social`               | Authenticated           | Friends and groups                         |
+| `/people`               | Authenticated           | People directory                           |
+| `/account`              | Authenticated           | Profile, preferences, export, and deletion |
+| `/security`             | Authenticated           | Password and sessions                      |
+
+## Run locally
+
+Use the Node/npm toolchain above. A running BFF is required for product data and authentication. For the complete environment, install Docker with Compose v2 and place these five repositories next to one another:
+
+```text
+finance-control-frontend/
+finance-control-bff/
+finance-control-finance-service/
+finance-control-debt-service/
+finance-control-infra/
+```
+
+Follow the [Infrastructure setup](https://github.com/Matheus22003/finance-control-infra) for compatible references and local configuration. From `finance-control-infra`, create `.env` from its example if it does not exist, then start the stack:
 
 ```powershell
-npm ci
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose config --quiet
+docker compose up --build --detach --wait
+```
+
+The default Compose endpoints are the [web app](http://localhost:4200), [BFF health](http://localhost:8080/health), and [local Mailpit inbox](http://localhost:8025). Local seed accounts and their configuration are documented in Infrastructure; use them only with disposable local data.
+
+For Angular development with live reload, keep the BFF available at `http://localhost:8080` and run these commands from this repository in another terminal:
+
+```powershell
+npm ci --ignore-scripts
 npm start
 ```
 
-Acesse `http://localhost:4200`. O Angular dev server encaminha `/api` ao BFF usando `proxy.conf.json`.
+The dev server uses port `4200`. If the Compose frontend already occupies it, choose another dev-server port:
 
-Credenciais demonstrativas:
-
-```text
-email: demo@financecontrol.local
-senha: ChangeMe123!
+```powershell
+npm start -- --port 4201
 ```
 
-A segunda conta local usa `friend@financecontrol.local` com a mesma senha. Ela permite testar amizades, grupos e a confirmação de pagamentos entre usuários.
+[proxy.conf.json](proxy.conf.json) forwards `/api` and `/health` to the local BFF and enables WebSocket proxying. Do not place private keys or provider credentials in the Angular bundle; service configuration belongs on the backend.
 
-Quando uma conta altera amizades, grupos, dívidas ou pagamentos, a outra recebe a notificação sem recarregar a página. Alertas de orçamento e metas próximas do prazo, atrasadas ou concluídas também aparecem na central. Dashboard, finanças, dívidas, badges e área social refazem somente as consultas relacionadas ao tipo de evento recebido.
+## Tests and CI
 
-Ao iniciar ou reconectar, o cliente chama `POST /api/v1/notifications/sync` e depois consulta novamente a caixa persistente. Esse fluxo funciona como fallback quando o transporte em tempo real estiver indisponível e pode ser reutilizado pelos futuros aplicativos iOS e Android.
+From this repository, after installing dependencies:
 
-Em **Minha conta**, cada evento pode ser habilitado separadamente na caixa do
-aplicativo, no Push e no e-mail. A mesma tela registra o navegador atual e
-revoga outros dispositivos. A integração usa `@angular/service-worker`
-`22.1.0`; cliques em Push abrem diretamente a rota relacionada ao evento.
+```powershell
+npm test
+npm run build
+npm audit --audit-level=high
+```
 
-O service worker é gerado somente no build de produção. Portanto, teste Push no
-container local (`http://localhost`, que é um contexto seguro para service
-workers) ou no endereço HTTPS da Vercel; `npm start` mantém o modo de
-desenvolvimento sem service worker.
+For browser tests, install Chromium first. `test:e2e` expects an already-running application and test backend, defaults to `http://localhost:4200`, and can modify their data. Point it only at a disposable test environment; `E2E_BASE_URL` selects another address.
 
-## Build e testes
+```powershell
+npm exec playwright install chromium
+npm run test:e2e
+```
+
+To build and test a separate disposable stack instead:
+
+```powershell
+npm run test:e2e:isolated
+```
+
+The [isolated runner](scripts/run-e2e-isolated.mjs) requires Docker Compose, the sibling repositories above, and `powershell.exe` on Windows or `pwsh` on other systems. On Linux, Playwright may also require browser system dependencies (`npm exec playwright install --with-deps chromium`). The [PowerShell script](scripts/run-e2e-isolated.ps1) uses the fixed Compose project `finance-control-e2e`, frontend/BFF/Mailpit ports `4280`/`8180`/`8125`, testing mode, and AI `Mock`. It removes that project's containers and volumes before and after the run. Reserve that name for disposable tests and do not run this runner concurrently against the same project. Failure diagnostics are written under `test-results/`.
+
+[CI](.github/workflows/ci.yml) runs on pushes and pull requests to `main` and `develop`, including documentation changes:
+
+1. **Frontend:** locked dependency install, unit tests, Angular build, Vercel configuration validation, and npm audit at high severity.
+2. **Services and isolated E2E:** BFF and Debt .NET tests followed by the Docker/Playwright stack. Backend and Infrastructure checkouts default to `develop`; manual dispatch can select their refs. The Finance Docker build runs its Maven tests.
+3. **Failure diagnostics:** Compose logs and Playwright reports/traces/screenshots/videos are retained for seven days when available.
+
+The workflow defines checks; its presence is not evidence that a particular commit passed. Consult the PR's checks for that revision. E2E uses Chromium and explicitly [blocks service workers](playwright.config.ts), so it does not prove Web Push delivery. CI with AI `Mock` does not validate an external AI provider or live email delivery.
+
+## Build and deployment
 
 ```powershell
 npm run build
-npm test
-npm run test:e2e
-npm run test:e2e:isolated
-npm audit
-```
-
-Os testes E2E usam Chromium e exercitam a aplicação completa em
-`http://localhost:4200`, incluindo o BFF e os bancos reais do ambiente Docker.
-Antes de executá-los, suba o `docker compose` do repositório
-`finance-control-infra`. Para apontar para outro ambiente, defina
-`E2E_BASE_URL`.
-
-O fluxo multiusuário usa `npm run test:e2e:isolated`. Esse comando inicia uma
-segunda instância do Docker Compose nas portas `4280`, `8180` e `8125`, com
-PostgreSQLs e Mailpit próprios. Ao terminar, mesmo em caso de falha, os
-containers, redes e volumes temporários são removidos. Assim, amizades, dívidas
-e pagamentos criados pelo teste nunca alteram os dados do ambiente de
-desenvolvimento.
-
-O comando isolado funciona no Windows e no Linux. Em caso de falha, o log do
-Docker Compose é preservado em `test-results/docker-compose.log`, junto dos
-traces, vídeos e screenshots gerados pelo Playwright.
-
-## Integração contínua
-
-O workflow `.github/workflows/ci.yml` é executado em pushes e pull requests para
-`main` e `develop`. Ele:
-
-1. instala as dependências com Node.js `26.4.0` e executa testes, build e
-   auditoria do frontend;
-2. testa BFF e Debt Service com .NET SDK `10.0.301`;
-3. baixa as branches `develop` do Finance Service e da infraestrutura;
-4. executa os onze cenários E2E no stack Docker descartável, incluindo fluxos
-   negativos, limites financeiros, recorrências, dashboard com IA mock e
-   edição de participantes de dívidas. O build do Finance Service executa os
-   testes Maven com Maven `3.9.12` e Java `21`;
-5. publica os diagnósticos por sete dias quando ocorre uma falha.
-
-Todas as actions estão fixadas por SHA e o workflow possui apenas permissão de
-leitura. Como os repositórios integrados são públicos e a IA usa o provider
-`Mock` nos testes, nenhum secret adicional é necessário. Na execução manual,
-`workflow_dispatch` permite escolher a referência de cada serviço.
-
-## Docker
-
-Build isolado:
-
-```powershell
 docker build --tag finance-control-frontend:local .
-docker run --rm --publish 4200:8080 finance-control-frontend:local
 ```
 
-No uso normal, suba o projeto pelo `finance-control-infra`. O Nginx encaminha `/api/*` internamente para o container do BFF.
+The production browser output is `dist/finance-control-frontend/browser`. The image serves it on port `8080`; [Nginx](nginx.conf) forwards `/api/` to `http://bff:8080`. Run it through Infrastructure's Compose network for a working backend connection. A standalone `docker run` without that network cannot resolve the BFF. Nginx's `/health` is a static frontend check, not an integration check of the BFF or databases.
 
-## Vercel
+[vercel.json](vercel.json) defines static Angular hosting, an `/api/*` rewrite to the public BFF at `finance-control.shares.zrok.io`, the zrok interstitial bypass request header, API no-store headers, and SPA fallback. The configured public path is browser → Vercel → zrok → Caddy on ZimaOS → BFF. The frontend does not require provider secrets in Vercel; the BFF supplies the public VAPID key to authenticated clients and retains the private key.
 
-O `vercel.json` publica a SPA como conteúdo estático e mantém as APIs REST e o
-BFF na mesma origem pública. O rewrite encaminha somente `/api/*` ao BFF
-exposto pelo zrok no ZimaOS. Todas as outras rotas usam fallback para
-`index.html`.
+GitHub/Vercel integration can publish previews or production deployments when branches or merges trigger it. Review the target environment before merging documentation. This repository's README does not establish which backend images or database destination are currently deployed; consult Infrastructure and dated release evidence in Docs.
 
-Esse desenho preserva o refresh cookie `HttpOnly`, evita CORS entre o Angular e
-o BFF e mantém a regra de que o frontend nunca acessa os microserviços
-diretamente. As respostas da API não são armazenadas no CDN.
+## Interface and current limits
 
-O upgrade WebSocket não atravessa o rewrite externo da Vercel. Por isso,
-somente quando o hostname termina em `.vercel.app`, o cliente SignalR usa Long
-Polling. O hub continua em `/api/v1/notifications/hub`, então a negociação e as
-requisições de polling passam pelo rewrite da mesma origem e recebem o header
-`skip_zrok_interstitial` antes de chegar ao zrok, junto do JWT. Em localhost e
-no container Nginx, o hub também é relativo e preserva os transports padrão.
+- The interface includes theme preferences and [dialog keyboard/focus behavior](src/app/shared/a11y/dialog-behavior.directive.ts), with [browser accessibility/layout scenarios](e2e/desktop-accessibility-visual.e2e.spec.ts). These are practices and tests, not a claim of complete WCAG AA conformance or universal browser coverage.
+- The [service worker](src/app/app.config.ts) is enabled outside Angular development mode, with production generation configured in [angular.json](angular.json). `npm start` does not enable it. Web Push requires a supported browser, a secure context, user permission, and a configured BFF; production build output alone does not prove delivery. No offline financial write queue is implemented.
+- AI conversations are held in dashboard memory, not durable chat history. AI output is not a guarantee of financial correctness; the local/test provider is `Mock`.
+- An optional support link is separate from financial operations. Its [configuration](src/app/core/config/project-support.config.ts) accepts official Buy Me a Coffee URLs and currently leaves the link disabled until configured.
 
-Configuração do projeto:
+## Explore the ecosystem
 
-| Campo                  | Valor                                   |
-| ---------------------- | --------------------------------------- |
-| Framework preset       | `Angular`                               |
-| Build command          | `npm run build`                         |
-| Build output directory | `dist/finance-control-frontend/browser` |
-| Node.js                | `26.4.0`                                |
+| Repository                                                                 | Role                                                                 |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| [Frontend](https://github.com/Matheus22003/finance-control-frontend)       | Angular desktop web client, this repository                          |
+| [Mobile](https://github.com/Matheus22003/finance-control-mobile)           | Dedicated React Native / Expo client                                 |
+| [BFF](https://github.com/Matheus22003/finance-control-bff)                 | Public API, identity, aggregation, notifications, and AI integration |
+| [Finance](https://github.com/Matheus22003/finance-control-finance-service) | Personal finance and planning domain                                 |
+| [Debt](https://github.com/Matheus22003/finance-control-debt-service)       | Social, shared debts, payments, and settlement domain                |
+| [Infrastructure](https://github.com/Matheus22003/finance-control-infra)    | Compose, private networks, deployment, and operational tooling       |
+| [Docs](https://github.com/Matheus22003/finance-control-docs)               | Architecture, contracts, decisions, operations, and release records  |
 
-O frontend não exige secrets na Vercel. A chave VAPID pública é obtida por um
-endpoint protegido do BFF; a chave privada nunca entra no bundle Angular. O endereço público do BFF está no
-destino do rewrite e pode ser trocado no `vercel.json` sem alterar o código
-Angular. O zrok é o único cliente público da rede `edge-network`; BFF, Finance
-Service e Debt Service permanecem sem portas publicadas no host.
-
-## Apoio ao projeto
-
-O atalho **Apoie o projeto** fica fora dos módulos financeiros, na sidebar
-desktop. Ele é um link externo opcional para o perfil público do Buy Me a
-Coffee: não chama o BFF, não registra pagamentos e não recebe dados do usuário.
-
-Enquanto o perfil público não for configurado em
-`src/app/core/config/project-support.config.ts`, o atalho permanece desativado.
-Configure apenas uma URL `https://buymeacoffee.com/<perfil>` ou
-`https://www.buymeacoffee.com/<perfil>` oficial e pública; ela não deve ser
-tratada como secret.
-
-## Identidade visual
-
-A implementação segue a direção aprovada no Google Stitch:
-
-- teal como cor principal;
-- coral para despesas e valores negativos;
-- amber para estados pendentes;
-- fundos claros suaves e dark mode azul-marinho;
-- componentes com contraste WCAG AA, estados de foco e alvos touch;
-- experiência web desktop-first e fallback seguro no navegador móvel; os
-  futuros aplicativos iOS/Android serão produtos dedicados.
+Documentation in linked repositories may use Portuguese. Keep both language versions of this README synchronized when changing commands, features, links, or limitations.
