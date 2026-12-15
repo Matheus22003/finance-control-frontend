@@ -190,6 +190,25 @@ jobs:
         working-directory: workspace/finance-control-frontend
         run: npm exec playwright install --with-deps chromium
 
+      - name: Ampliar espera Maven somente no build E2E
+        shell: pwsh
+        run: |
+          $path = Join-Path $PWD 'workspace/finance-control-finance-service/Dockerfile'
+          $content = [System.IO.File]::ReadAllText($path)
+          $expected = 'mvn --batch-mode --no-transfer-progress clean verify'
+          $replacement = 'mvn --batch-mode --no-transfer-progress -Daether.connector.http.retryHandler.interval.central=15000 clean verify'
+          if (-not $content.Contains('FROM maven:3.9.12-eclipse-temurin-21-alpine@sha256:8b2f036477a5bc9fbeb16cfb7301c484d7fff727b1c4907301ac665526bd7a8e AS build')) {
+            throw 'A imagem Maven mudou; revalidar a politica de retry antes de aplicar.'
+          }
+          if (($content.Split([string[]]@($expected), [System.StringSplitOptions]::None).Length - 1) -ne 1) {
+            throw 'Comando Maven inesperado; nao alterar o Dockerfile automaticamente.'
+          }
+          [System.IO.File]::WriteAllText(
+            $path,
+            $content.Replace($expected, $replacement),
+            [System.Text.UTF8Encoding]::new($false)
+          )
+
       - name: Executar E2E no stack descartável
         working-directory: workspace/finance-control-frontend
         run: npm run test:e2e:isolated
