@@ -13,6 +13,7 @@ import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 
 import { authInterceptor } from './core/auth/auth.interceptor';
+import { authSessionInterceptor } from './core/auth/auth-session.interceptor';
 import { AuthService } from './core/auth/auth.service';
 import { routes } from './app.routes';
 
@@ -21,7 +22,7 @@ registerLocaleData(localePt);
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideHttpClient(withInterceptors([authInterceptor])),
+    provideHttpClient(withInterceptors([authInterceptor, authSessionInterceptor])),
     provideAppInitializer(() => inject(AuthService).initialize()),
     provideRouter(routes, withComponentInputBinding()),
     provideServiceWorker('ngsw-worker.js', {
