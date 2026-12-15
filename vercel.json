@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "fix/web-session-cookie-lock-20261214": false
+    }
+  },
   "framework": "angular",
   "buildCommand": "npm run build",
   "outputDirectory": "dist/finance-control-frontend/browser",
