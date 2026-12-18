@@ -36,29 +36,30 @@ flowchart LR
   BFF --> BffDb[(BFF PostgreSQL)]
   Finance --> FinanceDb[(Finance PostgreSQL)]
   Debt --> DebtDb[(Debt PostgreSQL)]
-  BFF --> AI[Configured AI provider]
+  BFF --> AI[Provedor de IA configurado]
 ```
 
-O diagrama mostra fronteiras de responsabilidade, sem definir a hospedagem atual dos bancos. Deploy e operação dos bancos pertencem à [Infraestrutura](https://github.com/Matheus22003/finance-control-infra); contratos e decisões de engenharia ficam em [Docs](https://github.com/Matheus22003/finance-control-docs).
+O diagrama mostra fronteiras de responsabilidade entre clientes, serviços e bancos. Em 18/12/2026, a implantação hospedada opera a custo externo zero: o cliente web Angular está publicado na Vercel (`Vercel → zrok → Caddy no ZimaOS → BFF`), Finance e Debt permanecem internos e BFF, Finance e Debt usam três bancos PostgreSQL `17` (`17.12`) locais no ZimaOS (`fc_bff`, `fc_finance`, `fc_debt`). O Neon é preservado intacto apenas como reserva, não como banco ativo. O APK Android interno `1.0.1` (`versionCode 6`) foi validado fisicamente em 18/12/2026; a validação de iOS/APNs e a publicação em loja seguem pendentes ou adiadas. Deploy e operação dos bancos pertencem à [Infraestrutura](https://github.com/Matheus22003/finance-control-infra); contratos e decisões de engenharia ficam em [Docs](https://github.com/Matheus22003/finance-control-docs).
 
 ### Decisões e trade-offs
 
 - **Uma fronteira pública de API:** o BFF centraliza identidade e compõe dados dos domínios. A web fica independente dos endereços dos serviços internos, enquanto cada operação continua dependendo do BFF e dos serviços necessários.
-- **Estado de sessão em memória:** o [serviço de autenticação](src/app/core/auth/auth.service.ts) mantém o access token em memória e restaura a sessão pelo endpoint de refresh do BFF e seu cookie HttpOnly. O [interceptor](src/app/core/auth/auth.interceptor.ts) adiciona Bearer apenas às chamadas relativas protegidas de `/api/`. Os guards controlam a navegação; a autorização no servidor continua sendo responsabilidade do BFF.
+- **Estado de sessão em memória e coordenação entre abas:** o [serviço de autenticação](src/app/core/auth/auth.service.ts) mantém o access token em memória e restaura a sessão pelo endpoint de refresh do BFF e seu cookie HttpOnly, com timeout de `10 s` no refresh de inicialização (`REFRESH_TIMEOUT_MS`) combinado ao splash visual sem texto `app-boot-splash` em [index.html](src/index.html) para que rotas públicas ainda carreguem se o refresh travar. O [interceptor](src/app/core/auth/auth.interceptor.ts) adiciona Bearer apenas às chamadas relativas protegidas de `/api/`, e o [interceptor de sessão](src/app/core/auth/auth-session.interceptor.ts) serializa os `POST`s que alteram cookie (`/api/v1/auth/login`, `/api/v1/auth/refresh`, `/api/v1/auth/logout`) entre abas usando Web Locks (`finance-control.auth-cookie`) quando disponível, mantendo o fluxo normal de cookie caso contrário. Ele executa após o `authInterceptor` para que um HTTP `401` libere o lock antes do retry de refresh. Os guards controlam a navegação; a autorização no servidor continua sendo responsabilidade do BFF.
+- **Confirmação de e-mail resiliente e ações de dívida restritas ao criador:** a [confirmação de e-mail](src/app/features/auth/confirm-email/confirm-email.page.ts) aplica timeout de `15 s` (`CONFIRM_EMAIL_TIMEOUT_MS`) e separa falhas transitórias (erros não HTTP/timeouts, HTTP `0`, `408`, `429` e `>= 500`) de links inválidos ou expirados, exibindo o botão de nova tentativa sem exigir novo cadastro. Em dívidas compartilhadas, os botões Editar/Excluir em [debts.page.html](src/app/features/debts/debts.page.html) e as ações em [debts.page.ts](src/app/features/debts/debts.page.ts) ficam ocultos e bloqueados quando `createdByCurrentUser` é falso; a autorização definitiva continua no backend.
 - **Componentes standalone e rotas lazy:** o [roteamento](src/app/app.routes.ts) separa funcionalidades, enquanto signals do Angular mantêm estado local da interface. É uma escolha de implementação, sem alegação de desempenho medido.
 - **Notificações provocam novas leituras:** eventos SignalR e sincronização ajudam a interface a reler os dados canônicos do BFF. Reconexão não garante entrega ininterrupta. Em hosts `.vercel.app`, a [configuração de deploy](src/app/core/config/deployment.config.ts) escolhe Long Polling porque o rewrite externo não suporta upgrade WebSocket. Um domínio próprio não corresponde automaticamente a essa regra.
 - **Experiência web dedicada ao desktop:** tokens SCSS, temas claro/escuro/sistema e layouts responsivos coexistem com um cliente mobile nativo separado. Não se presume paridade de funcionalidades ou plataformas.
 
 ## Stack e mapa do código
 
-| Camada                    | Versão ou implementação                                               |
-| ------------------------- | --------------------------------------------------------------------- |
-| Interface e build         | Angular / Angular CLI `22.2.6`, componentes standalone, signals, SCSS |
-| Linguagem e streams       | TypeScript `6.0.2`, RxJS `7.8.2`                                      |
-| Notificações              | Cliente SignalR `10.0.0`, service worker Angular `22.2.6`             |
-| Testes                    | Vitest `4.1.12`, Playwright `1.62.1` com Chromium                     |
-| Ferramentas de referência | Node.js `26.4.0` na CI/Docker; `npm@11.17.0` declarado no manifesto   |
-| Servidor do container     | Nginx `1.29.8`; imagens-base fixadas por digest no Dockerfile         |
+| Camada                    | Versão ou implementação                                                                              |
+| ------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Interface e build         | Angular `22.2.6` (`@angular/build` e `@angular/cli` `22.3.2`), componentes standalone, signals, SCSS |
+| Linguagem e streams       | TypeScript `6.0.2`, RxJS `7.8.2`                                                                     |
+| Notificações              | Cliente SignalR `10.0.0`, service worker Angular `22.2.6`                                            |
+| Testes                    | Vitest `4.1.12`, Playwright `1.62.1` com Chromium                                                    |
+| Ferramentas de referência | Node.js `26.4.0` na CI/Docker; `npm@11.17.0` declarado no manifesto                                  |
+| Servidor do container     | Nginx `1.29.8`; imagens-base fixadas por digest no Dockerfile                                        |
 
 [package.json](package.json) e [package-lock.json](package-lock.json) são as fontes de verdade das dependências. [Dockerfile](Dockerfile) e [CI](.github/workflows/ci.yml) definem seus próprios ambientes de execução.
 
@@ -173,7 +174,7 @@ A saída de produção para o navegador fica em `dist/finance-control-frontend/b
 
 [vercel.json](vercel.json) define hospedagem Angular estática, rewrite de `/api/*` para o BFF público em `finance-control.shares.zrok.io`, header de requisição para dispensar o intersticial do zrok, headers no-store da API e fallback da SPA. O caminho público configurado é navegador → Vercel → zrok → Caddy no ZimaOS → BFF. O frontend não exige segredos de provedores na Vercel; o BFF entrega a chave VAPID pública a clientes autenticados e mantém a privada.
 
-A integração GitHub/Vercel pode publicar previews ou produção quando branches ou merges a acionam. Confira o ambiente de destino antes de mesclar documentação. Este README não comprova quais imagens de backend ou destino de banco estão implantados; consulte Infraestrutura e evidências de release datadas em Docs.
+A integração GitHub/Vercel pode publicar previews ou produção quando branches ou merges a acionam. Confira o ambiente de destino antes de mesclar documentação. Digests exatos das imagens de backend implantadas, procedimentos de backup/restore e verificações operacionais não validadas (como um reboot físico completo do host) ficam em Infraestrutura e nas evidências de release datadas em Docs, não neste README.
 
 ## Interface e limites atuais
 
