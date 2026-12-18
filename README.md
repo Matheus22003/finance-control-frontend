@@ -39,26 +39,27 @@ flowchart LR
   BFF --> AI[Configured AI provider]
 ```
 
-The diagram shows responsibility boundaries, not the current database hosting location. Deployment and database operations belong to [Infrastructure](https://github.com/Matheus22003/finance-control-infra); contracts and engineering decisions live in [Docs](https://github.com/Matheus22003/finance-control-docs).
+The diagram shows responsibility boundaries between clients, services, and databases. As of 2026-12-18, the hosted deployment runs at zero external hosting cost: the Angular web client is published on Vercel (`Vercel → zrok → Caddy on ZimaOS → BFF`), Finance and Debt remain internal, and BFF, Finance, and Debt use three local PostgreSQL `17` (`17.12`) databases on ZimaOS (`fc_bff`, `fc_finance`, `fc_debt`). Neon is preserved intact only as a reserve, not as the active database. The internal Android APK `1.0.1` (`versionCode 6`) was physically validated on 2026-12-18; iOS/APNs validation and store publication remain pending or deferred. Deployment and database operations belong to [Infrastructure](https://github.com/Matheus22003/finance-control-infra); contracts and engineering decisions live in [Docs](https://github.com/Matheus22003/finance-control-docs).
 
 ### Decisions and trade-offs
 
 - **One public API boundary:** the BFF centralizes identity and composes domain data. The web stays independent of internal service addresses, while each operation still depends on the BFF and the required downstream services.
-- **Session state in memory:** the [auth service](src/app/core/auth/auth.service.ts) keeps the access token in memory and restores the session through the BFF refresh endpoint and its HttpOnly cookie. The [interceptor](src/app/core/auth/auth.interceptor.ts) adds Bearer authentication only to protected relative `/api/` requests. Route guards control navigation; server authorization remains the BFF's responsibility.
+- **Session state in memory and cross-tab coordination:** the [auth service](src/app/core/auth/auth.service.ts) keeps the access token in memory and restores the session through the BFF refresh endpoint and its HttpOnly cookie, with a `10 s` bootstrap refresh timeout (`REFRESH_TIMEOUT_MS`) paired with the text-free visual `app-boot-splash` loader in [index.html](src/index.html) so public routes still mount if refresh hangs. The [interceptor](src/app/core/auth/auth.interceptor.ts) adds Bearer authentication only to protected relative `/api/` requests, and the [session interceptor](src/app/core/auth/auth-session.interceptor.ts) serializes cookie-mutating `POST` requests (`/api/v1/auth/login`, `/api/v1/auth/refresh`, `/api/v1/auth/logout`) across tabs using Web Locks (`finance-control.auth-cookie`) when available, falling back to the normal cookie flow otherwise. It runs after `authInterceptor` so an HTTP `401` releases the lock before the refresh retry. Route guards control navigation; server authorization remains the BFF's responsibility.
+- **Resilient email confirmation and creator-only debt actions:** [email confirmation](src/app/features/auth/confirm-email/confirm-email.page.ts) applies a `15 s` timeout (`CONFIRM_EMAIL_TIMEOUT_MS`) and separates transient failures (non-HTTP errors/timeouts, HTTP `0`, `408`, `429`, and `>= 500`) from invalid or expired links, offering a retry button without requiring a new signup. On shared debts, edit and delete controls in [debts.page.html](src/app/features/debts/debts.page.html) and handlers in [debts.page.ts](src/app/features/debts/debts.page.ts) are hidden and blocked unless `createdByCurrentUser` is true; backend authorization remains authoritative.
 - **Standalone components and lazy routes:** [routing](src/app/app.routes.ts) splits features, while Angular signals hold local interface state. This is an implementation choice, not a measured performance claim.
 - **Notifications trigger fresh reads:** SignalR events and synchronization help the interface reload canonical BFF data. Reconnection does not guarantee uninterrupted delivery. On `.vercel.app` hosts, [deployment configuration](src/app/core/config/deployment.config.ts) selects Long Polling because the external rewrite does not support WebSocket upgrades. A custom hostname does not automatically match this rule.
 - **A dedicated desktop web experience:** SCSS tokens, light/dark/system themes, and responsive layouts coexist with a separate native mobile client. Feature or platform parity is not assumed.
 
 ## Stack and code map
 
-| Layer                | Version or implementation                                                     |
-| -------------------- | ----------------------------------------------------------------------------- |
-| UI and build         | Angular / Angular CLI `22.2.6`, standalone components, signals, SCSS          |
-| Language and streams | TypeScript `6.0.2`, RxJS `7.8.2`                                              |
-| Notifications        | SignalR client `10.0.0`, Angular service worker `22.2.6`                      |
-| Tests                | Vitest `4.1.12`, Playwright `1.62.1` with Chromium                            |
-| Reference toolchain  | Node.js `26.4.0` in CI/Docker; `npm@11.17.0` declared in the package manifest |
-| Container serving    | Nginx `1.29.8`; base images pinned by digest in the Dockerfile                |
+| Layer                | Version or implementation                                                                             |
+| -------------------- | ----------------------------------------------------------------------------------------------------- |
+| UI and build         | Angular `22.2.6` (`@angular/build` and `@angular/cli` `22.3.2`), standalone components, signals, SCSS |
+| Language and streams | TypeScript `6.0.2`, RxJS `7.8.2`                                                                      |
+| Notifications        | SignalR client `10.0.0`, Angular service worker `22.2.6`                                              |
+| Tests                | Vitest `4.1.12`, Playwright `1.62.1` with Chromium                                                    |
+| Reference toolchain  | Node.js `26.4.0` in CI/Docker; `npm@11.17.0` declared in the package manifest                         |
+| Container serving    | Nginx `1.29.8`; base images pinned by digest in the Dockerfile                                        |
 
 [package.json](package.json) and [package-lock.json](package-lock.json) are the dependency sources of truth. [Dockerfile](Dockerfile) and [CI](.github/workflows/ci.yml) define their own execution environments.
 
@@ -173,7 +174,7 @@ The production browser output is `dist/finance-control-frontend/browser`. The im
 
 [vercel.json](vercel.json) defines static Angular hosting, an `/api/*` rewrite to the public BFF at `finance-control.shares.zrok.io`, the zrok interstitial bypass request header, API no-store headers, and SPA fallback. The configured public path is browser → Vercel → zrok → Caddy on ZimaOS → BFF. The frontend does not require provider secrets in Vercel; the BFF supplies the public VAPID key to authenticated clients and retains the private key.
 
-GitHub/Vercel integration can publish previews or production deployments when branches or merges trigger it. Review the target environment before merging documentation. This repository's README does not establish which backend images or database destination are currently deployed; consult Infrastructure and dated release evidence in Docs.
+GitHub/Vercel integration can publish previews or production deployments when branches or merges trigger it. Review the target environment before merging documentation. Exact deployed backend image digests, backup/restore procedures, and unverified operational checks (such as a full physical host reboot) are tracked in Infrastructure and dated release evidence in Docs, not in this README.
 
 ## Interface and current limits
 
