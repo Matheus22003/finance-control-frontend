@@ -219,6 +219,51 @@ describe('DebtsPage', () => {
     });
   });
 
+  it('hides and blocks edit and delete controls for debts not created by the current user', () => {
+    const sharedDebt: DebtResponse = {
+      id: 'shared-debt-id',
+      description: 'Aluguel',
+      totalAmount: 200,
+      paidBy: { id: 'participant-id', name: 'Ana', isCurrentUser: false },
+      groupId: null,
+      category: 'RENT',
+      status: 'OPEN',
+      dueDate: null,
+      createdByCurrentUser: false,
+      createdAt: '',
+      updatedAt: '',
+      shares: [
+        {
+          id: 'share-id',
+          person: { id: 'current-id', name: 'Você', isCurrentUser: true },
+          amount: 200,
+          paidAmount: 0,
+          remainingAmount: 200,
+          isPayer: false,
+        },
+      ],
+    };
+    api.getDebts.mockReturnValue(of([sharedDebt]));
+    const fixture = TestBed.createComponent(DebtsPage);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('[aria-label="Editar Aluguel"]')).toBeNull();
+    expect(element.querySelector('[aria-label="Excluir Aluguel"]')).toBeNull();
+    expect(element.querySelector('.debt-topline')?.classList.contains('readonly')).toBe(true);
+
+    const component = fixture.componentInstance as unknown as {
+      openEditDebt(debt: DebtResponse): void;
+      requestDelete(debt: DebtResponse): void;
+    };
+    component.openEditDebt(sharedDebt);
+    component.requestDelete(sharedDebt);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.debt-modal')).toBeNull();
+    expect(element.querySelector('.confirmation-modal')).toBeNull();
+  });
+
   it('calculates a settlement plan only for the selected group', () => {
     api.getGroups.mockReturnValue(
       of([

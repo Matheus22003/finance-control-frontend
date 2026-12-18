@@ -478,6 +478,28 @@ svg {
   }
 }
 
+.app-boot-splash {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  background: var(--background-primary);
+}
+
+.app-boot-spinner {
+  width: 36px;
+  height: 36px;
+  border: 3px solid var(--border-strong);
+  border-top-color: var(--action-primary);
+  border-radius: 50%;
+  animation: app-boot-spin 720ms linear infinite;
+}
+
+@keyframes app-boot-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

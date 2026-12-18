@@ -1,13 +1,64 @@
 <main class="login-page auth-result-page">
-  <button class="theme-toggle" type="button" (click)="themeService.toggle()" aria-label="Alternar tema">◐</button>
-  <section class="visual-panel"><div class="visual-content"><a class="brand" routerLink="/login"><span class="brand-mark"><span></span><span></span></span><span>Finance <strong>Control</strong></span></a><div class="hero-copy"><span class="eyebrow">Identidade protegida</span><h1>Um passo simples.<br />Uma conta mais segura.</h1><p>Validamos o endereço antes de liberar qualquer dado financeiro.</p></div></div></section>
-  <section class="form-panel"><div class="form-container result-card">
-    @if (state() === 'confirming') {
-      <span class="result-icon"><span class="spinner"></span></span><h2>Confirmando seu e-mail…</h2><p>Aguarde só um instante.</p>
-    } @else if (state() === 'confirmed') {
-      <span class="result-icon success">✓</span><h2>E-mail confirmado!</h2><p>Sua conta está ativa. Agora você já pode entrar no Finance Control.</p><a class="primary-button submit-button" routerLink="/login">Entrar na minha conta</a>
-    } @else {
-      <span class="result-icon error">!</span><h2>Link inválido ou expirado</h2><p>Este link já foi usado, expirou ou está incompleto. Entre no cadastro para solicitar um novo envio.</p><a class="primary-button submit-button" routerLink="/register">Voltar ao cadastro</a>
-    }
-  </div></section>
+  <button
+    class="theme-toggle"
+    type="button"
+    (click)="themeService.toggle()"
+    aria-label="Alternar tema"
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M20 15.2A8.4 8.4 0 0 1 8.8 4 8.5 8.5 0 1 0 20 15.2Z" />
+    </svg>
+  </button>
+  <section class="visual-panel" aria-label="Finance Control">
+    <div class="visual-content">
+      <a class="brand" routerLink="/login">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span></span>
+        <span>Finance <strong>Control</strong></span>
+      </a>
+      <div class="hero-copy">
+        <span class="eyebrow">Identidade protegida</span>
+        <h1>Um passo simples.<br />Uma conta mais segura.</h1>
+        <p>Validamos o endereço antes de liberar qualquer dado financeiro.</p>
+      </div>
+    </div>
+  </section>
+  <section class="form-panel">
+    <div class="mobile-brand">
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span></span>
+      <span>Finance <strong>Control</strong></span>
+    </div>
+    <div class="form-container result-card" role="status" aria-live="polite">
+      @if (state() === 'confirming') {
+        <span class="result-icon"><span class="spinner"></span></span>
+        <h2>Confirmando seu e-mail…</h2>
+        <p>Aguarde só um instante.</p>
+      } @else if (state() === 'confirmed') {
+        <span class="result-icon success">✓</span>
+        <h2>E-mail confirmado!</h2>
+        <p>Sua conta está ativa. Agora você já pode entrar no Finance Control.</p>
+        <a class="primary-button submit-button" routerLink="/login">Entrar na minha conta</a>
+      } @else if (state() === 'error') {
+        <span class="result-icon error">!</span>
+        <h2>Não foi possível confirmar agora</h2>
+        <p>
+          Houve uma instabilidade temporária ao validar seu link. Você pode tentar novamente sem
+          solicitar um novo cadastro.
+        </p>
+        <div class="confirmation-actions">
+          <button class="primary-button submit-button" type="button" (click)="retryConfirmation()">
+            Tentar novamente
+          </button>
+          <a class="secondary-button submit-button" routerLink="/login">Ir para o login</a>
+        </div>
+      } @else {
+        <span class="result-icon error">!</span>
+        <h2>Link inválido ou expirado</h2>
+        <p>
+          Este link já foi usado, expirou ou está incompleto. Entre no cadastro para solicitar um
+          novo envio.
+        </p>
+        <a class="primary-button submit-button" routerLink="/register">Voltar ao cadastro</a>
+      }
+    </div>
+  </section>
 </main>

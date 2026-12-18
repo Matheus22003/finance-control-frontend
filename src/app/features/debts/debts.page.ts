@@ -208,6 +208,9 @@ export class DebtsPage implements OnDestroy {
   }
 
   protected openEditDebt(debt: DebtResponse): void {
+    if (!debt.createdByCurrentUser) {
+      return;
+    }
     this.editingDebt.set(debt);
     this.selectedShares.set(
       Object.fromEntries(debt.shares.map((share) => [share.person.id, share.amount])),
@@ -385,6 +388,9 @@ export class DebtsPage implements OnDestroy {
   }
 
   protected requestDelete(debt: DebtResponse): void {
+    if (!debt.createdByCurrentUser) {
+      return;
+    }
     this.operationError.set(null);
     this.deleteTarget.set(debt);
   }

@@ -60,7 +60,7 @@
         <div class="debt-list">
           @for (debt of debts(); track debt.id) {
             <article class="debt-item">
-              <div class="debt-topline">
+              <div class="debt-topline" [class.readonly]="!debt.createdByCurrentUser">
                 <span class="category-icon">{{ categoryInitials(debt.category) }}</span>
                 <span class="debt-copy"
                   ><strong>{{ debt.description }}</strong
@@ -74,30 +74,32 @@
                 <span class="status-badge" [class.paid]="debt.status === 'PAID'">{{
                   debt.status === 'PAID' ? 'Paga' : 'Em aberto'
                 }}</span>
-                <span class="debt-actions">
-                  <button
-                    type="button"
-                    title="Editar dívida"
-                    [attr.aria-label]="'Editar ' + debt.description"
-                    (click)="openEditDebt(debt)"
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="m4 20 4.4-1 9.8-9.8-3.4-3.4L5 15.6 4 20Z" />
-                      <path d="m13.8 6.8 3.4 3.4" />
-                    </svg>
-                  </button>
-                  <button
-                    class="danger"
-                    type="button"
-                    title="Excluir dívida"
-                    [attr.aria-label]="'Excluir ' + debt.description"
-                    (click)="requestDelete(debt)"
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" />
-                    </svg>
-                  </button>
-                </span>
+                @if (debt.createdByCurrentUser) {
+                  <span class="debt-actions">
+                    <button
+                      type="button"
+                      title="Editar dívida"
+                      [attr.aria-label]="'Editar ' + debt.description"
+                      (click)="openEditDebt(debt)"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="m4 20 4.4-1 9.8-9.8-3.4-3.4L5 15.6 4 20Z" />
+                        <path d="m13.8 6.8 3.4 3.4" />
+                      </svg>
+                    </button>
+                    <button
+                      class="danger"
+                      type="button"
+                      title="Excluir dívida"
+                      [attr.aria-label]="'Excluir ' + debt.description"
+                      (click)="requestDelete(debt)"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" />
+                      </svg>
+                    </button>
+                  </span>
+                }
               </div>
               <div class="debt-details">
                 <span

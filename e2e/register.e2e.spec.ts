@@ -131,9 +131,7 @@ test.describe('Cadastro e confirmação de e-mail', () => {
     });
   }
 
-  test('exibe instruções neutras após aceitar o cadastro', async ({
-    page,
-  }) => {
+  test('exibe instruções neutras após aceitar o cadastro', async ({ page }) => {
     let registrationBody: unknown;
     await page.route('**/api/v1/auth/register', async (route) => {
       registrationBody = route.request().postDataJSON();
@@ -171,9 +169,7 @@ test.describe('Cadastro e confirmação de e-mail', () => {
     await expect(page.getByRole('link', { name: 'Ir para o login' })).toBeVisible();
   });
 
-  test('exibe erro genérico para HTTP 409 sem revelar se o e-mail existe', async ({
-    page,
-  }) => {
+  test('exibe erro genérico para HTTP 409 sem revelar se o e-mail existe', async ({ page }) => {
     await page.route('**/api/v1/auth/register', async (route) => {
       await route.fulfill({
         status: 409,
@@ -193,14 +189,9 @@ test.describe('Cadastro e confirmação de e-mail', () => {
     await page.getByRole('button', { name: 'Criar conta' }).click();
 
     await expect(page.getByRole('alert')).toHaveText(genericRegistrationError);
+    await expect(page.getByText('Email already registered', { exact: true })).toHaveCount(0);
     await expect(
-      page.getByText('Email already registered', { exact: true }),
-    ).toHaveCount(0);
-    await expect(
-      page.getByText(
-        'An account already exists for the supplied email address.',
-        { exact: true },
-      ),
+      page.getByText('An account already exists for the supplied email address.', { exact: true }),
     ).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Entrar' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Criar conta' })).toBeEnabled();
@@ -255,5 +246,30 @@ test.describe('Cadastro e confirmação de e-mail', () => {
     await expect(page.getByRole('heading', { name: 'Link inválido ou expirado' })).toBeVisible();
     await page.getByRole('link', { name: 'Voltar ao cadastro' }).click();
     await expect(page).toHaveURL(/\/register$/);
+  });
+
+  test('permite tentar novamente quando a confirmação sofre falha temporária de rede', async ({
+    page,
+  }) => {
+    let attempts = 0;
+    await page.route('**/api/v1/auth/confirm-email', async (route) => {
+      attempts += 1;
+      if (attempts === 1) {
+        await route.fulfill({ status: 502, contentType: 'application/json', body: '{}' });
+        return;
+      }
+      await route.fulfill({ status: 204, body: '' });
+    });
+
+    await page.goto(
+      '/confirm-email?userId=5d63c734-51f8-4a6f-91f2-bb3e1710d3e3&token=token%2Bvalue',
+    );
+
+    await expect(
+      page.getByRole('heading', { name: 'Não foi possível confirmar agora' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Tentar novamente' }).click();
+    await expect(page.getByRole('heading', { name: 'E-mail confirmado!' })).toBeVisible();
+    expect(attempts).toBe(2);
   });
 });

@@ -4,17 +4,21 @@ import { ApplicationInitStatus, Component, inject, provideAppInitializer } from 
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { vi } from 'vitest';
 
 import { anonymousGuard, authGuard } from './auth.guard';
 import { authInterceptor } from './auth.interceptor';
 import { authSessionInterceptor } from './auth-session.interceptor';
-import { AuthService } from './auth.service';
+import { AuthService, REFRESH_TIMEOUT_MS } from './auth.service';
 
 @Component({ template: '<h1>Login</h1>' })
 class LoginStub {}
 
 @Component({ template: '<h1>Protected route</h1>' })
 class ProtectedStub {}
+
+@Component({ template: '<h1>Confirm email</h1>' })
+class ConfirmEmailStub {}
 
 describe('session bootstrap and route restoration', () => {
   let http: HttpTestingController;
@@ -80,5 +84,46 @@ describe('session bootstrap and route restoration', () => {
 
     expect(TestBed.inject(Router).url).toBe('/dashboard');
     expect(harness.routeNativeElement?.textContent).toContain('Protected route');
+  });
+});
+
+describe('session bootstrap timeout fallback', () => {
+  it('finishes initialization and mounts public routes when refresh hangs beyond REFRESH_TIMEOUT_MS', async () => {
+    vi.useFakeTimers();
+    TestBed.resetTestingModule();
+    try {
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(withInterceptors([authInterceptor, authSessionInterceptor])),
+          provideHttpClientTesting(),
+          provideAppInitializer(() => inject(AuthService).initialize()),
+          provideRouter([
+            { path: 'confirm-email', component: ConfirmEmailStub },
+            { path: 'login', component: LoginStub, canActivate: [anonymousGuard] },
+          ]),
+        ],
+      });
+      const status = TestBed.inject(ApplicationInitStatus);
+      const http = TestBed.inject(HttpTestingController);
+
+      const pending = http.expectOne('/api/v1/auth/refresh');
+      expect(status.done).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(REFRESH_TIMEOUT_MS);
+      await status.donePromise;
+
+      expect(pending.cancelled).toBe(true);
+      expect(status.done).toBe(true);
+      expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
+
+      const harness = await RouterTestingHarness.create('/confirm-email');
+      expect(TestBed.inject(Router).url).toBe('/confirm-email');
+      expect(harness.routeNativeElement?.textContent).toContain('Confirm email');
+
+      TestBed.inject(AuthService).clearSession();
+      http.verify();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
