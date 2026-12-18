@@ -118,6 +118,10 @@ test('autoriza amizade e quita uma dívida por pagamento simplificado entre duas
     await editSharedDebt(page, initialDebtName, debtName);
 
     const payerTransfer = await getSettlementTransfer(friendPage);
+    const friendDebt = friendPage.locator('.debt-item').filter({ hasText: debtName });
+    await expect(friendDebt).toBeVisible();
+    await expect(friendDebt.getByRole('button', { name: `Editar ${debtName}` })).toHaveCount(0);
+    await expect(friendDebt.getByRole('button', { name: `Excluir ${debtName}` })).toHaveCount(0);
     await payerTransfer.getByRole('button', { name: 'Registrar pagamento' }).click();
 
     const paymentDialog = friendPage.getByRole('dialog', { name: 'Registrar transferência' });
