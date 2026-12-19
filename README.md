@@ -2,6 +2,8 @@
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md)
 
+[![CI](https://github.com/Matheus22003/finance-control-frontend/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Matheus22003/finance-control-frontend/actions/workflows/ci.yml)
+
 **Personal finance and shared expenses in one desktop-first Angular workspace.**
 
 Track income and spending, plan budgets and goals, and follow shared debts and payment confirmations. This repository contains the web interface; the [Finance Control BFF](https://github.com/Matheus22003/finance-control-bff) owns its public API boundary.
@@ -10,16 +12,29 @@ Track income and spending, plan budgets and goals, and follow shared debts and p
 
 The application interface currently uses Brazilian Portuguese. The demo depends on the hosted BFF and its services; a reachable page does not establish that authenticated flows or external providers are available. Local development accounts are not public demo credentials.
 
+## Screenshots
+
+Desktop captures (`1280×800`) of the production Angular build running the Portuguese web UI against mocked API responses with strictly fictional demonstration data and no personal or production information.
+
+<p>
+  <img src="docs/screenshots/login.png" alt="Login screen with empty credentials form" width="48%" />
+  <img src="docs/screenshots/dashboard.png" alt="Dashboard overview showing monthly balance, income, expenses, and shared debt totals" width="48%" />
+</p>
+<p>
+  <img src="docs/screenshots/finance.png" alt="Finance page showing financial goals, six-month cash flow projection, and monthly summary" width="48%" />
+  <img src="docs/screenshots/debts.png" alt="Debts page showing shared debts, creator-only actions, and simplified settlement suggestions" width="48%" />
+</p>
+
 ## What you can explore
 
-| Area                 | Implemented web journeys                                                                                                                                           | Representative source                                                                                                                                         |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Financial planning   | Income, expenses, categories, monthly budgets, recurring transactions, goals and contributions, cash-flow projections, and income/expense conversion while editing | [Finance page](src/app/features/finance/finance.page.ts)                                                                                                      |
-| Shared expenses      | Debts and participant shares, payment registration and confirmation/rejection, history, and simplified settlement suggestions and transfers                        | [Debts page](src/app/features/debts/debts.page.ts)                                                                                                            |
-| People and groups    | People directory, friend requests, friendships, and groups                                                                                                         | [Social page](src/app/features/social/social.page.ts), [people page](src/app/features/people/people.page.ts)                                                  |
-| Overview and reports | Dashboard, period reports, CSV export, and on-demand AI analysis/questions through the BFF                                                                         | [Dashboard](src/app/features/dashboard/dashboard.page.ts), [reports](src/app/features/reports/reports.page.ts)                                                |
-| Identity and account | Registration and email confirmation, password recovery, profile/avatar, preferences, account export/deletion, password changes, and session management             | [Auth client](src/app/core/auth/auth.service.ts), [account](src/app/features/account/account.page.ts), [security](src/app/features/security/security.page.ts) |
-| Notifications        | Inbox, unread count, event/channel preferences, SignalR updates, synchronization, and browser Web Push subscription management                                     | [Notification center](src/app/core/notifications/notification-center.service.ts), [Web Push](src/app/core/notifications/web-push-notification.service.ts)     |
+| Area                 | Implemented web journeys                                                                                                                                           | Source                                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Financial planning   | Income, expenses, categories, monthly budgets, recurring transactions, goals and contributions, cash-flow projections, and income/expense conversion while editing | [Finance](src/app/features/finance/finance.page.ts)                                                                                                    |
+| Shared expenses      | Debts and participant shares, payment registration and confirmation/rejection, history, and simplified settlement suggestions and transfers                        | [Debts](src/app/features/debts/debts.page.ts)                                                                                                          |
+| People and groups    | People directory, friend requests, friendships, and groups                                                                                                         | [Social](src/app/features/social/social.page.ts), [People](src/app/features/people/people.page.ts)                                                     |
+| Overview and reports | Dashboard, period reports, CSV export, and on-demand AI analysis/questions through the BFF                                                                         | [Dashboard](src/app/features/dashboard/dashboard.page.ts), [Reports](src/app/features/reports/reports.page.ts)                                         |
+| Identity and account | Registration and email confirmation, password recovery, profile/avatar, preferences, account export/deletion, password changes, and session management             | [Auth](src/app/core/auth/auth.service.ts), [Account](src/app/features/account/account.page.ts), [Security](src/app/features/security/security.page.ts) |
+| Notifications        | Inbox, unread count, event/channel preferences, SignalR updates, synchronization, and browser Web Push subscription management                                     | [Notifications](src/app/core/notifications/notification-center.service.ts), [Web Push](src/app/core/notifications/web-push-notification.service.ts)    |
 
 These links describe implementation, not a certification of every flow in the hosted demo. Settlement suggestions and confirmations record application state; they do not transfer money through a payment provider. AI, email, and push delivery depend on BFF configuration and their external dependencies.
 
@@ -76,22 +91,22 @@ The diagram shows responsibility boundaries between clients, services, and datab
 
 The table follows [app.routes.ts](src/app/app.routes.ts). Authenticated routes are children of the guarded application shell; unknown paths redirect through the default route.
 
-| Path                    | Access                  | Purpose                                    |
-| ----------------------- | ----------------------- | ------------------------------------------ |
-| `/login`                | Public, anonymous guard | Sign in                                    |
-| `/register`             | Public, anonymous guard | Create an account                          |
-| `/confirm-email`        | Public                  | Confirm account email                      |
-| `/confirm-email-change` | Public                  | Confirm a new email address                |
-| `/forgot-password`      | Public                  | Request password recovery                  |
-| `/reset-password`       | Public                  | Set a new password                         |
-| `/dashboard`            | Authenticated           | Overview and AI interactions               |
-| `/finance`              | Authenticated           | Transactions and planning                  |
-| `/debts`                | Authenticated           | Shared debts and payments                  |
-| `/reports`              | Authenticated           | Period reports and CSV export              |
-| `/social`               | Authenticated           | Friends and groups                         |
-| `/people`               | Authenticated           | People directory                           |
-| `/account`              | Authenticated           | Profile, preferences, export, and deletion |
-| `/security`             | Authenticated           | Password and sessions                      |
+| Path                    | Access                  | Purpose                         |
+| ----------------------- | ----------------------- | ------------------------------- |
+| `/login`                | Public, anonymous guard | Sign in                         |
+| `/register`             | Public, anonymous guard | Create account                  |
+| `/confirm-email`        | Public                  | Confirm email                   |
+| `/confirm-email-change` | Public                  | Confirm new email               |
+| `/forgot-password`      | Public                  | Recover password                |
+| `/reset-password`       | Public                  | Set new password                |
+| `/dashboard`            | Authenticated           | Overview & AI                   |
+| `/finance`              | Authenticated           | Entries & planning              |
+| `/debts`                | Authenticated           | Shared debts                    |
+| `/reports`              | Authenticated           | Reports & CSV                   |
+| `/social`               | Authenticated           | Friends & groups                |
+| `/people`               | Authenticated           | People directory                |
+| `/account`              | Authenticated           | Profile, prefs, export & delete |
+| `/security`             | Authenticated           | Password & sessions             |
 
 ## Run locally
 

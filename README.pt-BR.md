@@ -2,6 +2,8 @@
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md)
 
+[![CI](https://github.com/Matheus22003/finance-control-frontend/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Matheus22003/finance-control-frontend/actions/workflows/ci.yml)
+
 **Finanças pessoais e despesas compartilhadas em uma interface Angular pensada primeiro para desktop.**
 
 Acompanhe receitas e despesas, planeje orçamentos e metas e gerencie dívidas compartilhadas e confirmações de pagamento. Este repositório contém a interface web; o [BFF do Finance Control](https://github.com/Matheus22003/finance-control-bff) define sua fronteira pública de API.
@@ -10,16 +12,29 @@ Acompanhe receitas e despesas, planeje orçamentos e metas e gerencie dívidas c
 
 A interface da aplicação usa português brasileiro. A demonstração depende do BFF hospedado e de seus serviços; uma página acessível não comprova que os fluxos autenticados ou provedores externos estejam disponíveis. Contas de desenvolvimento local não são credenciais públicas da demonstração.
 
+## Capturas de tela
+
+Capturas desktop (`1280×800`) do build de produção Angular executando a interface web em português com respostas de API simuladas, dados estritamente fictícios de demonstração e sem informações pessoais ou de produção.
+
+<p>
+  <img src="docs/screenshots/login.png" alt="Tela de login com formulário de credenciais vazio" width="48%" />
+  <img src="docs/screenshots/dashboard.png" alt="Visão geral com saldo do mês, receitas, despesas e totais de dívidas compartilhadas" width="48%" />
+</p>
+<p>
+  <img src="docs/screenshots/finance.png" alt="Página de Finanças com metas financeiras, projeção de caixa de seis meses e resumo mensal" width="48%" />
+  <img src="docs/screenshots/debts.png" alt="Página de Dívidas com dívidas compartilhadas, ações restritas ao criador e sugestões de liquidação simplificada" width="48%" />
+</p>
+
 ## O que explorar
 
-| Área                     | Jornadas implementadas na web                                                                                                                            | Fonte representativa                                                                                                                                                     |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Planejamento financeiro  | Receitas, despesas, categorias, orçamentos mensais, recorrências, metas e aportes, projeções de caixa e conversão Receita/Despesa durante a edição       | [Página de Finanças](src/app/features/finance/finance.page.ts)                                                                                                           |
-| Despesas compartilhadas  | Dívidas e cotas por participante, registro e confirmação/rejeição de pagamentos, histórico e sugestões e transferências de liquidação simplificada       | [Página de Dívidas](src/app/features/debts/debts.page.ts)                                                                                                                |
-| Pessoas e grupos         | Diretório de pessoas, pedidos de amizade, amizades e grupos                                                                                              | [Página social](src/app/features/social/social.page.ts), [pessoas](src/app/features/people/people.page.ts)                                                               |
-| Visão geral e relatórios | Dashboard, relatórios por período, exportação CSV e análises/perguntas à IA sob demanda pelo BFF                                                         | [Dashboard](src/app/features/dashboard/dashboard.page.ts), [relatórios](src/app/features/reports/reports.page.ts)                                                        |
-| Identidade e conta       | Cadastro e confirmação de e-mail, recuperação de senha, perfil/avatar, preferências, exportação/exclusão da conta, troca de senha e gestão de sessões    | [Cliente de autenticação](src/app/core/auth/auth.service.ts), [conta](src/app/features/account/account.page.ts), [segurança](src/app/features/security/security.page.ts) |
-| Notificações             | Caixa de entrada, contador de não lidas, preferências por evento/canal, atualizações SignalR, sincronização e gestão de inscrições Web Push do navegador | [Central de notificações](src/app/core/notifications/notification-center.service.ts), [Web Push](src/app/core/notifications/web-push-notification.service.ts)            |
+| Área                     | Jornadas implementadas na web                                                                                                                            | Fonte                                                                                                                                                 |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Planejamento financeiro  | Receitas, despesas, categorias, orçamentos mensais, recorrências, metas e aportes, projeções de caixa e conversão Receita/Despesa durante a edição       | [Finanças](src/app/features/finance/finance.page.ts)                                                                                                  |
+| Despesas compartilhadas  | Dívidas e cotas por participante, registro e confirmação/rejeição de pagamentos, histórico e sugestões e transferências de liquidação simplificada       | [Dívidas](src/app/features/debts/debts.page.ts)                                                                                                       |
+| Pessoas e grupos         | Diretório de pessoas, pedidos de amizade, amizades e grupos                                                                                              | [Social](src/app/features/social/social.page.ts), [Pessoas](src/app/features/people/people.page.ts)                                                   |
+| Visão geral e relatórios | Dashboard, relatórios por período, exportação CSV e análises/perguntas à IA sob demanda pelo BFF                                                         | [Dashboard](src/app/features/dashboard/dashboard.page.ts), [Relatórios](src/app/features/reports/reports.page.ts)                                     |
+| Identidade e conta       | Cadastro e confirmação de e-mail, recuperação de senha, perfil/avatar, preferências, exportação/exclusão da conta, troca de senha e gestão de sessões    | [Auth](src/app/core/auth/auth.service.ts), [Conta](src/app/features/account/account.page.ts), [Segurança](src/app/features/security/security.page.ts) |
+| Notificações             | Caixa de entrada, contador de não lidas, preferências por evento/canal, atualizações SignalR, sincronização e gestão de inscrições Web Push do navegador | [Notificações](src/app/core/notifications/notification-center.service.ts), [Web Push](src/app/core/notifications/web-push-notification.service.ts)    |
 
 Esses links descrevem implementação, sem certificar todos os fluxos na demonstração hospedada. Sugestões de liquidação e confirmações registram estados da aplicação; elas não transferem dinheiro por um provedor de pagamentos. Entrega de IA, e-mail e push depende da configuração do BFF e de suas dependências externas.
 
@@ -76,22 +91,22 @@ O diagrama mostra fronteiras de responsabilidade entre clientes, serviços e ban
 
 A tabela segue [app.routes.ts](src/app/app.routes.ts). As rotas autenticadas ficam dentro da estrutura protegida pelo guard; caminhos desconhecidos são redirecionados pela rota padrão.
 
-| Caminho                 | Acesso                 | Finalidade                                  |
-| ----------------------- | ---------------------- | ------------------------------------------- |
-| `/login`                | Público, guard anônimo | Entrar                                      |
-| `/register`             | Público, guard anônimo | Criar conta                                 |
-| `/confirm-email`        | Público                | Confirmar e-mail da conta                   |
-| `/confirm-email-change` | Público                | Confirmar novo endereço de e-mail           |
-| `/forgot-password`      | Público                | Solicitar recuperação de senha              |
-| `/reset-password`       | Público                | Definir nova senha                          |
-| `/dashboard`            | Autenticado            | Visão geral e interações com IA             |
-| `/finance`              | Autenticado            | Lançamentos e planejamento                  |
-| `/debts`                | Autenticado            | Dívidas compartilhadas e pagamentos         |
-| `/reports`              | Autenticado            | Relatórios por período e CSV                |
-| `/social`               | Autenticado            | Amigos e grupos                             |
-| `/people`               | Autenticado            | Diretório de pessoas                        |
-| `/account`              | Autenticado            | Perfil, preferências, exportação e exclusão |
-| `/security`             | Autenticado            | Senha e sessões                             |
+| Caminho                 | Acesso                 | Finalidade                       |
+| ----------------------- | ---------------------- | -------------------------------- |
+| `/login`                | Público, guard anônimo | Entrar                           |
+| `/register`             | Público, guard anônimo | Criar conta                      |
+| `/confirm-email`        | Público                | Confirmar e-mail                 |
+| `/confirm-email-change` | Público                | Confirmar novo e-mail            |
+| `/forgot-password`      | Público                | Recuperar senha                  |
+| `/reset-password`       | Público                | Definir nova senha               |
+| `/dashboard`            | Autenticado            | Visão geral e IA                 |
+| `/finance`              | Autenticado            | Lançamentos e planos             |
+| `/debts`                | Autenticado            | Dívidas compartilhadas           |
+| `/reports`              | Autenticado            | Relatórios e CSV                 |
+| `/social`               | Autenticado            | Amigos e grupos                  |
+| `/people`               | Autenticado            | Diretório de pessoas             |
+| `/account`              | Autenticado            | Perfil, prefs, exportar, excluir |
+| `/security`             | Autenticado            | Senha e sessões                  |
 
 ## Executar localmente
 
