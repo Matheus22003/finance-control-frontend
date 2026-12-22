@@ -1515,6 +1515,10 @@
     align-items: stretch;
   }
 
+  .page-header-actions {
+    flex-wrap: wrap;
+  }
+
   .period-filters {
     order: 2;
   }
@@ -1649,7 +1653,8 @@
     width: 100%;
   }
 
-  .page-header-actions > button {
+  .page-header-actions > button,
+  .page-header-actions > a {
     flex: 1 1 0;
     justify-content: center;
   }
