@@ -1,0 +1,256 @@
+<section class="data-page">
+  <header class="page-header">
+    <div>
+      <h1>Importar PDF</h1>
+      <p>Revise os lançamentos de uma fatura ou de um extrato em reais antes de salvar.</p>
+    </div>
+    <a class="secondary-button" routerLink="/finance">Voltar para Finanças</a>
+  </header>
+
+  <p role="status" [class.feedback]="busy()">{{ busy() }}</p>
+  @if (error()) {
+    <p class="surface-card feedback error" role="alert">{{ error() }}</p>
+  }
+
+  @if (draft(); as current) {
+    @if (current.receipt; as receipt) {
+      <section class="surface-card panel">
+        <h2 tabindex="-1" data-import-step>Importação concluída</h2>
+        <p>Salvos: {{ receipt.saved.length }} · Ignorados: {{ receipt.skippedCount }}</p>
+        <div class="actions">
+          <a class="primary-button" routerLink="/finance">Ver lançamentos</a>
+          <button class="secondary-button" type="button" (click)="reset()">
+            Importar outro PDF
+          </button>
+        </div>
+      </section>
+    } @else if (summary()) {
+      <section class="surface-card panel">
+        <h2 tabindex="-1" data-import-step>Confirme a importação</h2>
+        <p>{{ importCount() }} a salvar · {{ choices().length - importCount() }} a ignorar</p>
+        <div class="actions">
+          <button
+            class="primary-button"
+            type="button"
+            [disabled]="!!busy() || needsRefresh()"
+            (click)="confirm()"
+          >
+            Confirmar e salvar
+          </button>
+          <button
+            class="secondary-button"
+            type="button"
+            [disabled]="!!busy()"
+            (click)="showSummary(false)"
+          >
+            Voltar à revisão
+          </button>
+          @if (error()) {
+            <button
+              class="secondary-button"
+              type="button"
+              [disabled]="!!busy()"
+              (click)="reload(current.id)"
+            >
+              Consultar importação
+            </button>
+          }
+        </div>
+      </section>
+    } @else {
+      <section class="surface-card panel">
+        <h2 tabindex="-1" data-import-step>Revise os lançamentos</h2>
+        <p>{{ current.items.length }} encontrados · {{ pending() }} conflitos aguardando decisão</p>
+        @if (current.unparsedRows) {
+          <p class="notice">
+            Linhas sem leitura: {{ current.unparsedRows }}. Confira o PDF original antes de
+            confirmar.
+          </p>
+        }
+        @if (needsRefresh()) {
+          <button
+            class="secondary-button"
+            type="button"
+            [disabled]="!!busy()"
+            (click)="reload(current.id)"
+          >
+            Consultar importação
+          </button>
+        }
+        @for (item of current.items; track item.id; let row = $index) {
+          <article class="entry">
+            <div class="entry-header">
+              <div>
+                <h3>{{ item.entry.description }}</h3>
+                <p>
+                  {{ item.entry.transactionDate | date: 'dd/MM/yyyy' }} ·
+                  {{ item.entry.kind === 'EXPENSE' ? 'Despesa' : 'Receita' }} ·
+                  {{ item.entry.amountCents / 100 | currency: 'BRL' }}
+                </p>
+              </div>
+              <button
+                type="button"
+                class="secondary-button"
+                [id]="'edit-' + item.id"
+                [attr.aria-label]="'Editar ' + item.entry.description"
+                [disabled]="!!busy() || !!editing() || needsRefresh()"
+                (click)="startEdit(item)"
+              >
+                Editar
+              </button>
+            </div>
+            @if (editing()?.id === item.id) {
+              <form class="editor" (ngSubmit)="saveEdit()" autocomplete="off">
+                <h4 id="import-edit-title" tabindex="-1">Editar lançamento</h4>
+                <label
+                  >Descrição <input name="description" [(ngModel)]="editDescription" required
+                /></label>
+                <label
+                  >Data <input type="date" name="date" [(ngModel)]="editDate" required
+                /></label>
+                <label
+                  >Tipo
+                  <select name="kind" [(ngModel)]="editKind">
+                    <option value="EXPENSE">Despesa</option>
+                    <option value="INCOME">Receita</option>
+                  </select></label
+                >
+                <label
+                  >Valor em reais
+                  <input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    name="amount"
+                    [(ngModel)]="editAmount"
+                    required
+                /></label>
+                <div class="actions">
+                  <button
+                    class="primary-button"
+                    type="submit"
+                    [disabled]="!!busy() || needsRefresh()"
+                  >
+                    Recomparar
+                  </button>
+                  <button
+                    class="secondary-button"
+                    type="button"
+                    [disabled]="!!busy()"
+                    (click)="closeEdit(item)"
+                  >
+                    Cancelar edição
+                  </button>
+                </div>
+              </form>
+            }
+            @if (item.matchCount) {
+              <div class="notice">
+                <strong>Correspondências: {{ item.matchCount }}</strong>
+                <ul>
+                  @for (match of item.matches; track $index) {
+                    <li>
+                      {{ match.source === 'EXISTING' ? 'Já lançado' : 'Neste PDF' }} ·
+                      {{ reason[match.reason] }}<br />
+                      {{ match.entry.description }} ·
+                      {{ match.entry.transactionDate | date: 'dd/MM/yyyy' }} ·
+                      {{ match.entry.amountCents / 100 | currency: 'BRL' }}
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+            <fieldset [disabled]="!!busy() || !!editing() || needsRefresh()">
+              <legend>Decisão para {{ item.entry.description }}</legend>
+              <label class="choice"
+                ><input
+                  type="radio"
+                  [name]="'decision-' + row"
+                  [checked]="
+                    (decisions().get(item.id)?.decision ??
+                      (requiresChoice(item) ? null : 'IMPORT')) === 'IMPORT'
+                  "
+                  (change)="choose(item, 'IMPORT')"
+                />
+                {{ item.matchCount ? 'Importar mesmo assim' : 'Importar' }}</label
+              >
+              <label class="choice"
+                ><input
+                  type="radio"
+                  [name]="'decision-' + row"
+                  [checked]="decisions().get(item.id)?.decision === 'SKIP'"
+                  (change)="choose(item, 'SKIP')"
+                />
+                Ignorar</label
+              >
+            </fieldset>
+          </article>
+        }
+        <div class="actions">
+          <button
+            class="primary-button"
+            type="button"
+            [disabled]="
+              !!busy() || !!editing() || !!pending() || !current.items.length || needsRefresh()
+            "
+            (click)="showSummary(true)"
+          >
+            Revisar resumo
+          </button>
+          <button class="secondary-button" type="button" [disabled]="!!busy()" (click)="reset()">
+            Escolher outro PDF
+          </button>
+        </div>
+      </section>
+    }
+  } @else if (draftId(); as id) {
+    <section class="surface-card panel">
+      <h2 tabindex="-1" data-import-step>Retomar importação</h2>
+      <div class="actions">
+        <button class="primary-button" type="button" [disabled]="!!busy()" (click)="reload(id)">
+          Consultar importação
+        </button>
+        <button class="secondary-button" type="button" [disabled]="!!busy()" (click)="reset()">
+          Escolher outro PDF
+        </button>
+      </div>
+    </section>
+  } @else {
+    <form class="surface-card panel upload" (ngSubmit)="upload()" autocomplete="off">
+      <h2 tabindex="-1" data-import-step>Escolha o documento</h2>
+      <label
+        >Tipo de documento
+        <select name="kind" [(ngModel)]="kind" [disabled]="!!busy()">
+          <option value="STATEMENT">Extrato bancário</option>
+          <option value="CARD_BILL">Fatura de cartão</option>
+        </select></label
+      >
+      <label
+        >PDF
+        <input
+          type="file"
+          #pdf
+          accept="application/pdf,.pdf"
+          [disabled]="!!busy()"
+          aria-describedby="pdf-help"
+          (change)="selectFile(pdf)"
+      /></label>
+      <p id="pdf-help">Até 5 MiB e 20 páginas. Use um PDF com texto selecionável e sem senha.</p>
+      <label
+        >Fim do período (opcional)
+        <input
+          name="periodEnd"
+          type="date"
+          [(ngModel)]="periodEnd"
+          aria-describedby="period-help"
+          [disabled]="!!busy()"
+      /></label>
+      <p id="period-help">Preencha se as datas dos lançamentos vierem sem o ano.</p>
+      <div>
+        <button class="primary-button" type="submit" [disabled]="!file || !!busy()">
+          Enviar para revisão
+        </button>
+      </div>
+    </form>
+  }
+</section>

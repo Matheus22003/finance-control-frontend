@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { NEVER, of } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -174,6 +175,7 @@ describe('FinancePage', () => {
     await TestBed.configureTestingModule({
       imports: [FinancePage],
       providers: [
+        provideRouter([]),
         { provide: FinanceControlApiService, useValue: api },
         { provide: NotificationCenterService, useValue: { changes$: NEVER } },
       ],

@@ -1,0 +1,109 @@
+:host {
+  display: block;
+}
+.panel {
+  padding: clamp(1rem, 3vw, 1.5rem);
+  max-width: 56rem;
+}
+.upload {
+  max-width: 33rem;
+}
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+h2 {
+  font-size: 1.25rem;
+}
+h3,
+h4 {
+  font-size: 1rem;
+}
+.panel p {
+  margin-top: 0.35rem;
+}
+.upload,
+.editor {
+  display: grid;
+  gap: 0.85rem;
+}
+label:not(.choice) {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+input:not([type='radio']),
+select {
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  padding: 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--background-elevated);
+  color: var(--text-primary);
+}
+input[type='radio'] {
+  accent-color: var(--action-primary);
+}
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding-inline-end: 1rem;
+}
+.actions,
+.entry-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+}
+.entry-header {
+  justify-content: space-between;
+}
+.actions {
+  margin-top: 1rem;
+}
+.entry {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 1rem;
+  margin-top: 1rem;
+}
+.editor {
+  margin-block: 0.75rem;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0.7rem 0 0;
+  min-width: 0;
+}
+.notice,
+.feedback {
+  padding: 0.75rem;
+  margin-block: 0.6rem;
+  border-radius: var(--radius-sm);
+  background: var(--background-subtle);
+}
+.error {
+  background: var(--status-negative-soft);
+  color: var(--text-primary);
+}
+.notice ul {
+  margin: 0.4rem 0 0;
+  padding-inline-start: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.notice li + li {
+  margin-top: 0.4rem;
+}
+a {
+  text-decoration: none;
+}
