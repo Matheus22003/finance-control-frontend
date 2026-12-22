@@ -62,6 +62,12 @@ export const routes: Routes = [
         title: 'Visão geral | Finance Control',
       },
       {
+        path: 'finance/importar',
+        loadComponent: () =>
+          import('./features/finance/pdf-import/pdf-import.page').then((module) => module.PdfImportPage),
+        title: 'Importar PDF | Finance Control',
+      },
+      {
         path: 'finance',
         loadComponent: () =>
           import('./features/finance/finance.page').then((module) => module.FinancePage),

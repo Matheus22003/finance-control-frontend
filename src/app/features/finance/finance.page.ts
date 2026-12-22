@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { auditTime, filter, finalize, forkJoin, Observable } from 'rxjs';
 
 import {
@@ -43,7 +44,7 @@ type CategoryFilter = 'ALL' | FinanceCategory;
 
 @Component({
   selector: 'app-finance-page',
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, ReactiveFormsModule, DialogBehaviorDirective],
+  imports: [RouterLink, CurrencyPipe, DatePipe, DecimalPipe, ReactiveFormsModule, DialogBehaviorDirective],
   templateUrl: './finance.page.html',
   styleUrl: './finance.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
