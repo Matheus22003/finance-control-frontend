@@ -759,7 +759,7 @@
                 </span>
                 <span class="transaction-copy">
                   <strong>{{ transaction.description }}</strong>
-                  <small>{{ transaction.transactionDate | date: 'dd MMM' }}</small>
+                  <small>{{ transaction.transactionDate | date: 'dd/MM/yyyy' }}</small>
                 </span>
                 <strong class="transaction-amount" [class.expense]="transaction.kind === 'expense'">
                   {{ transaction.kind === 'income' ? '+' : '−' }}
