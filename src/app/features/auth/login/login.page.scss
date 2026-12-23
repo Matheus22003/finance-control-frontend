@@ -89,38 +89,10 @@
 }
 
 .brand-mark {
-  display: grid;
+  display: block;
   width: 38px;
   height: 38px;
-  padding: 9px 7px;
-  border-radius: 12px;
-  background: #18a897;
-  gap: 5px;
-}
-
-.brand-mark span {
-  position: relative;
-  height: 6px;
-  border-radius: 999px;
-  background: #ffffff;
-}
-
-.brand-mark span::after {
-  position: absolute;
-  top: 1px;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: #087f73;
-  content: '';
-}
-
-.brand-mark span:first-child::after {
-  left: 4px;
-}
-
-.brand-mark span:last-child::after {
-  right: 4px;
+  background: url('/favicon.svg') center / contain no-repeat;
 }
 
 .hero-copy {

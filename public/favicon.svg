@@ -1,7 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="18" fill="#087f73"/>
-  <path d="M18 21.5c0-2.5 2-4.5 4.5-4.5h19c2.5 0 4.5 2 4.5 4.5S44 26 41.5 26h-19A4.5 4.5 0 0 1 18 21.5Z" fill="#fff"/>
-  <circle cx="25" cy="21.5" r="3" fill="#087f73"/>
-  <path d="M18 42.5c0-2.5 2-4.5 4.5-4.5h19c2.5 0 4.5 2 4.5 4.5S44 47 41.5 47h-19a4.5 4.5 0 0 1-4.5-4.5Z" fill="#fff"/>
-  <circle cx="39" cy="42.5" r="3" fill="#087f73"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Selo teal, o livro-caixa da marca Finance Control">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#18A897"/>
+      <stop offset="0.5" stop-color="#0B9385"/>
+      <stop offset="1" stop-color="#06685F"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0.1" y1="0" x2="0.6" y2="0.7">
+      <stop offset="0" stop-color="#7CF5E3" stop-opacity="0.32"/>
+      <stop offset="0.6" stop-color="#7CF5E3" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="rows-cut">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <circle cx="342" cy="366" r="48" fill="#000"/>
+      <circle cx="682" cy="658" r="48" fill="#000"/>
+    </mask>
+  </defs>
+  <rect width="1024" height="1024" rx="248" fill="url(#tile)"/>
+  <rect width="1024" height="1024" rx="248" fill="url(#sheen)"/>
+  <g mask="url(#rows-cut)" fill="#FFFFFF">
+    <rect x="276" y="300" width="472" height="132" rx="66"/>
+    <rect x="276" y="592" width="472" height="132" rx="66"/>
+  </g>
 </svg>

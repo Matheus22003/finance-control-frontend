@@ -28,40 +28,10 @@
 }
 
 .brand-mark {
-  display: grid;
+  display: block;
   width: 36px;
   height: 36px;
-  padding: 8px 7px;
-  border-radius: 11px;
-  background: var(--action-primary);
-  gap: 5px;
-}
-
-.brand-mark span {
-  position: relative;
-  display: block;
-  height: 6px;
-  border-radius: 999px;
-  background: #ffffff;
-}
-
-.brand-mark span::after {
-  position: absolute;
-  top: 50%;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--action-primary);
-  content: '';
-  transform: translateY(-50%);
-}
-
-.brand-mark span:first-child::after {
-  left: 4px;
-}
-
-.brand-mark span:last-child::after {
-  right: 4px;
+  background: url('/favicon.svg') center / contain no-repeat;
 }
 
 .brand-name {
@@ -532,7 +502,6 @@
   .mobile-header .brand-mark {
     width: 32px;
     height: 32px;
-    padding: 7px 6px;
   }
 
   .notification-panel {
