@@ -24,6 +24,7 @@ import {
   PdfImportApi,
   PdfKind,
 } from './pdf-import-api.service';
+import { pdfImportReadFailureMessage } from './pdf-import-error';
 
 @Component({
   imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink],
@@ -281,9 +282,7 @@ export class PdfImportPage {
             this.reset();
             this.error.set('Este rascunho expirou ou está indisponível. Envie o PDF novamente.');
           } else if (http?.status === 422) {
-            this.error.set(
-              'Não foi possível ler os lançamentos. Tente outro PDF com texto selecionável e sem senha.',
-            );
+            this.error.set(this.readFailureMessage(http.error?.code));
           } else if (http?.status === 413) {
             this.error.set('O PDF ultrapassa o limite de 5 MiB.');
           } else if (http?.status === 429 || http?.error?.code === 'LEDGER_BUSY') {
@@ -301,6 +300,10 @@ export class PdfImportPage {
           }
         },
       });
+  }
+
+  private readFailureMessage(code: unknown): string {
+    return pdfImportReadFailureMessage(code);
   }
 
   private focusStep(selector = '[data-import-step]') {
