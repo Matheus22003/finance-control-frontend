@@ -111,7 +111,7 @@ for (const mode of ['desktop', 'mobile'] as const) {
     if (compact) await page.locator('html').evaluate((el) => el.setAttribute('data-theme', 'dark'));
     await page.getByLabel('PDF', { exact: true }).setInputFiles(pdf);
     await page.getByRole('button', { name: 'Enviar para revisão' }).click();
-    await expect(page.getByRole('alert')).toContainText('Tente outro PDF');
+    await expect(page.getByRole('alert')).toContainText('texto selecionável');
     await page.getByRole('button', { name: 'Enviar para revisão' }).click();
     await expect(page.getByRole('heading', { name: 'Revise os lançamentos' })).toBeFocused();
     await expect(page.getByText('Linhas sem leitura: 1', { exact: false })).toBeVisible();
