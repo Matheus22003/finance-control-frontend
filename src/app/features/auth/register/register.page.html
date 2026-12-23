@@ -21,7 +21,6 @@
             Se já tem uma conta, entre.
           </p>
         </header>
-        <p class="security-note">Em ambiente local, quando uma mensagem for enviada, ela ficará disponível no Mailpit em <strong>localhost:8025</strong>.</p>
         @if (infoMessage()) { <div class="success-banner" role="status">{{ infoMessage() }}</div> }
         @if (errorMessage()) { <div class="error-banner" role="alert"><span>{{ errorMessage() }}</span></div> }
         <div class="confirmation-actions">

@@ -155,6 +155,7 @@ test.describe('Cadastro e confirmação de e-mail', () => {
     await expect(page.getByRole('heading', { name: 'Próximos passos' })).toBeVisible();
     await expect(page.getByText(acceptedRegistrationCopy, { exact: true })).toBeVisible();
     await expect(page.getByText('Check your email.', { exact: true })).toHaveCount(0);
+    await expect(page.getByText(/Mailpit|localhost:8025/)).toHaveCount(0);
     expect(registrationBody).toEqual({
       displayName: 'Nova conta',
       email: registeredEmail,
