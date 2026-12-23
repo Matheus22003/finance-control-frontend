@@ -331,7 +331,7 @@
                 }
               </small></span
             >
-            <span class="date">{{ transaction.transactionDate | date: 'dd MMM yyyy' }}</span>
+            <span class="date">{{ transaction.transactionDate | date: 'dd/MM/yyyy' }}</span>
             <strong class="amount" [class.expense]="transaction.kind === 'expense'"
               >{{ transaction.kind === 'income' ? '+' : '−' }}
               {{ transaction.amount | currency: 'BRL' }}</strong

@@ -112,7 +112,7 @@
                 <span
                   ><small>Vencimento</small
                   ><strong>{{
-                    debt.dueDate ? (debt.dueDate | date: 'dd MMM yyyy') : 'Sem data'
+                    debt.dueDate ? (debt.dueDate | date: 'dd/MM/yyyy') : 'Sem data'
                   }}</strong></span
                 >
                 <button class="details-toggle" type="button" (click)="toggleDetails(debt.id)">
