@@ -423,6 +423,23 @@ svg {
   }
 }
 
+@media (max-width: 600px) {
+  .metric-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow-x: visible;
+    padding-bottom: 0;
+    scrollbar-width: auto;
+    scroll-snap-type: none;
+  }
+
+  .metric-card {
+    width: auto;
+    min-width: 0;
+    scroll-snap-align: none;
+  }
+}
+
 .field {
   display: grid;
   gap: 8px;
