@@ -12,6 +12,27 @@
     <p class="surface-card feedback error" role="alert">{{ error() }}</p>
   }
 
+  <nav class="import-steps" aria-label="Etapas da importação">
+    <ol>
+      @for (step of steps(); track step.key) {
+        <li
+          [class.current]="step.current"
+          [class.done]="step.done"
+          [attr.aria-current]="step.current ? 'step' : null"
+        >
+          <span class="step-marker" aria-hidden="true">
+            @if (step.done) {
+              <svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+            } @else {
+              {{ step.number }}
+            }
+          </span>
+          <span class="step-label">{{ step.label }}</span>
+        </li>
+      }
+    </ol>
+  </nav>
+
   @if (draft(); as current) {
     @if (current.receipt; as receipt) {
       <section class="surface-card panel">
@@ -25,9 +46,38 @@
         </div>
       </section>
     } @else if (summary()) {
-      <section class="surface-card panel">
+      <section class="surface-card panel confirmation">
         <h2 tabindex="-1" data-import-step>Confirme a importação</h2>
-        <p>{{ importCount() }} a salvar · {{ choices().length - importCount() }} a ignorar</p>
+        <p>{{ importCount() }} a salvar · {{ skipCount() }} a ignorar</p>
+        @if (importLines().length) {
+          <ul class="summary-list" tabindex="0" aria-label="Lançamentos que vão entrar">
+            @for (item of importLines(); track item.id) {
+              <li class="summary-line">
+                <span class="summary-line-text">
+                  <strong>{{ item.entry.description }}</strong>
+                  <span
+                    >{{ item.entry.transactionDate | date: 'dd/MM/yyyy' }} ·
+                    {{ item.entry.kind === 'EXPENSE' ? 'Despesa' : 'Receita' }}</span
+                  >
+                </span>
+                <strong class="summary-amount"
+                  >{{ item.entry.kind === 'INCOME' ? '+' : '−' }}
+                  {{ item.entry.amountCents / 100 | currency: 'BRL' }}</strong
+                >
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="notice">Nenhum lançamento vai entrar: todos foram marcados para ignorar.</p>
+        }
+        <p class="summary-total">
+          <span class="summary-total-label"
+            >Total a salvar<small>receitas menos despesas</small></span
+          >
+          <strong class="summary-total-value" data-import-total
+            >{{ importNetSign() }} {{ importNetAbsolute() / 100 | currency: 'BRL' }}</strong
+          >
+        </p>
         <div class="actions">
           <button
             class="primary-button"

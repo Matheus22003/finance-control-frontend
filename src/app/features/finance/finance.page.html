@@ -1215,7 +1215,8 @@
           [disabled]="isDeleting()"
           (click)="confirmDelete()"
         >
-          {{ isDeleting() ? 'Excluindo…' : 'Excluir permanentemente' }}
+          <span class="danger-label" [class.is-hidden]="isDeleting()">Excluir permanentemente</span>
+          <span class="danger-label" [class.is-hidden]="!isDeleting()">Excluindo…</span>
         </button>
       </footer>
     </section>
