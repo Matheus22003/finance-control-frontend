@@ -417,22 +417,25 @@ svg {
   }
 }
 
-/* 601–720 px: o carrossel de cartões fixos escondia o «Saldo»; empilha.
-   721–767 px mantêm-se em linha, como estavam, porque cabem. */
-@media (max-width: 720px) {
+/* 601–767 px: os três cartões ficam na mesma linha, sem carrossel escondido.
+   Decisão declarada: nesta faixa o gap desce para 10 px e o padding para 12 px,
+   porque o cartão a 601 px fica com 155 px e o valor largo («-R$ 987.654,32»,
+   127,3 px a 19,2 px) precisa de caber numa só linha dentro dos 112 px. */
+@media (max-width: 767px) and (min-width: 601px) {
   .metric-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    overflow-x: visible;
-    padding-bottom: 0;
-    scrollbar-width: auto;
-    scroll-snap-type: none;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
   }
 
   .metric-card {
-    width: auto;
-    min-width: 0;
-    scroll-snap-align: none;
+    padding: 12px;
+  }
+}
+
+/* ≤600 px: empilhado, um cartão por linha, como estava. */
+@media (max-width: 600px) {
+  .metric-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
