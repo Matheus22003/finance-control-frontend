@@ -114,7 +114,7 @@
 }
 
 .goal-item-header small.overdue {
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .goal-progress {
@@ -289,7 +289,7 @@
 }
 
 .budget-summary .negative-value strong {
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .budget-grid {
@@ -377,7 +377,7 @@
 
 .recurring-icon.expense {
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .recurring-amount {
@@ -454,7 +454,7 @@
 
 .type-icon.expense {
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .description {
@@ -484,7 +484,7 @@
 }
 
 .amount.expense {
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .row-actions {
@@ -513,7 +513,7 @@
 
 .row-action.danger:hover {
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .row-action svg {
@@ -728,7 +728,7 @@
 .category-manage-actions button.danger {
   width: 29px;
   padding: 0;
-  color: var(--status-negative);
+  color: var(--text-negative);
   font-size: 0.9rem;
 }
 
@@ -1097,7 +1097,7 @@
 
 .contribution-delete:hover {
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .contribution-empty {
@@ -1222,7 +1222,7 @@
 
 .kind-icon.expense {
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .editing-kind {
@@ -1363,7 +1363,7 @@
   align-items: center;
   gap: 9px;
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
   font-size: 0.76rem;
   font-weight: 700;
 }
@@ -1414,7 +1414,7 @@
   border-radius: 16px;
   place-items: center;
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
   font-size: 1.5rem;
   font-weight: 700;
 }
@@ -1473,7 +1473,7 @@
   border: 0;
   margin-right: auto;
   background: transparent;
-  color: var(--status-negative);
+  color: var(--text-negative);
   font-size: 0.72rem;
   font-weight: 750;
 }
@@ -1510,6 +1510,11 @@
     grid-template-columns: 1fr;
     gap: 0;
   }
+
+  .page-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
 }
 
 @media (max-width: 720px) {
@@ -1530,10 +1535,6 @@
 
   .data-page .page-toolbar {
     align-items: stretch;
-  }
-
-  .page-header-actions {
-    flex-wrap: wrap;
   }
 
   .period-filters {
@@ -1665,20 +1666,25 @@
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 560px) {
   .page-header-actions {
+    display: grid;
     width: 100%;
+    grid-template-columns: 1fr;
   }
 
   .page-header-actions > button,
   .page-header-actions > a {
-    flex: 1 1 0;
+    width: 100%;
     justify-content: center;
   }
 
   .budget-grid {
     grid-template-columns: 1fr;
   }
+}
+
+@media (max-width: 480px) {
 
   .budget-panel,
   .recurring-panel,

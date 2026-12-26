@@ -130,7 +130,7 @@
 
 .summary-card small.negative,
 .negative-text {
-  color: var(--status-negative) !important;
+  color: var(--text-negative) !important;
 }
 
 .card-label {
@@ -198,7 +198,7 @@
 .summary-icon.negative,
 .pill.negative {
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .summary-icon svg {
@@ -287,7 +287,7 @@
   margin-top: 18px;
   border-radius: 10px;
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
   font-size: 0.74rem;
   font-weight: 700;
 }
@@ -653,7 +653,7 @@
   border-radius: 10px;
   place-items: center;
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
   font-size: 0.8rem;
   font-weight: 850;
 }
@@ -756,7 +756,7 @@
 
 .action-feedback.error {
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .center-empty {
@@ -1167,7 +1167,7 @@
 }
 
 .dashboard-goal-heading small.overdue {
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .dashboard-goal-track {
@@ -1349,7 +1349,7 @@
 
 .transaction-icon.expense {
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .transaction-copy,
@@ -1382,7 +1382,7 @@
 }
 
 .transaction-amount.expense {
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .settlements-card {
@@ -1460,7 +1460,7 @@
   border-radius: 14px;
   place-items: center;
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .error-state h2 {

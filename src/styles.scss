@@ -16,6 +16,7 @@
   --status-positive-soft: #e1f5f1;
   --status-negative: #e86452;
   --status-negative-soft: #fff0ed;
+  --text-negative: #bf2f20;
   --status-pending: #c47d13;
   --status-pending-soft: #fff6df;
   --focus-ring: #006b62;
@@ -44,6 +45,7 @@
   --status-positive-soft: rgba(45, 212, 191, 0.13);
   --status-negative: #fb806f;
   --status-negative-soft: rgba(251, 128, 111, 0.13);
+  --text-negative: #fb806f;
   --status-pending: #f6c453;
   --status-pending-soft: rgba(246, 196, 83, 0.13);
   --focus-ring: #5eead4;
@@ -140,6 +142,18 @@ svg {
   font-size: 0.95rem;
 }
 
+.page-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.page-header-actions .primary-button,
+.page-header-actions .secondary-button {
+  white-space: nowrap;
+}
+
 .primary-button,
 .secondary-button,
 .icon-button {
@@ -211,10 +225,14 @@ svg {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
+  /* Os filtros (segmentado, mês/categoria, busca) somam mais que a coluna
+     entre 721 e ~1000 px; sem quebra, a busca saía do ecrã a 901 px. */
+  flex-wrap: wrap;
 }
 
 .segmented-control {
   display: inline-flex;
+  max-width: 100%;
   padding: 4px;
   border: 1px solid var(--border-subtle);
   border-radius: 11px;
@@ -222,6 +240,7 @@ svg {
 }
 
 .segmented-control button {
+  min-width: 0;
   min-height: 34px;
   padding: 0 13px;
   border: 0;
@@ -230,6 +249,11 @@ svg {
   color: var(--text-secondary);
   font-size: 0.76rem;
   font-weight: 700;
+  /* Com a fonte de recurso do CI «Despesas» não caía nos 3 botões iguais de
+     320 px; o corte é só o último recurso, o rótulo cabe na largura normal. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .segmented-control button.active {
@@ -298,7 +322,7 @@ svg {
 }
 
 .metric-card.negative strong {
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .content-card {
@@ -398,45 +422,49 @@ svg {
     grid-template-columns: repeat(3, 1fr);
   }
 
+  .segmented-control button {
+    padding: 0 6px;
+  }
+
   .search-field {
     width: 100%;
   }
+}
 
-  .metric-grid {
-    overflow-x: auto;
-    display: flex;
-    padding-bottom: 7px;
-    max-width: 100%;
-    margin-right: 0;
-    scrollbar-width: none;
-    scroll-snap-type: x mandatory;
-  }
-
-  .metric-grid::-webkit-scrollbar {
-    display: none;
-  }
-
-  .metric-card {
-    width: 220px;
-    min-width: 220px;
-    scroll-snap-align: start;
+/* ≤400 px: três colunas iguais davam 70 px a cada filtro e «Despesas» mede
+   77 px com a fonte de recurso do CI; as colunas passam a ser do tamanho do
+   conteúdo (215 px no total, dentro dos 220 px disponíveis). */
+@media (max-width: 400px) {
+  .segmented-control {
+    grid-template-columns: repeat(3, auto);
   }
 }
 
-@media (max-width: 600px) {
+/* 601–767 px: os três cartões ficam na mesma linha, sem carrossel escondido.
+   Decisão declarada: nesta faixa o gap desce para 10 px e o padding para 12 px,
+   e o valor encolhe para 14 px. A 601 px o cartão fica com 156 px, 132 px de
+   conteúdo útil; «-R$ 987.654,32» mede 113,9 px a 14 px e 156,1 px a 19,2 px
+   (medido no Chromium com a fonte de recurso do CI, mais larga que a do
+   desktop), portanto a 19,2 px não cabia e partia em duas linhas. */
+@media (max-width: 767px) and (min-width: 601px) {
   .metric-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    overflow-x: visible;
-    padding-bottom: 0;
-    scrollbar-width: auto;
-    scroll-snap-type: none;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
   }
 
   .metric-card {
-    width: auto;
-    min-width: 0;
-    scroll-snap-align: none;
+    padding: 12px;
+  }
+
+  .metric-card strong {
+    font-size: 14px;
+  }
+}
+
+/* ≤600 px: empilhado, um cartão por linha, como estava. */
+@media (max-width: 600px) {
+  .metric-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -478,7 +506,7 @@ svg {
 }
 
 .field-error {
-  color: var(--status-negative);
+  color: var(--text-negative);
   font-size: 0.78rem;
   font-weight: 650;
 }

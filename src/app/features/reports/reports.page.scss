@@ -106,7 +106,7 @@
 .feedback.error {
   border: 1px solid color-mix(in srgb, var(--status-negative) 36%, transparent);
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .period-summary {
@@ -283,7 +283,7 @@
   text-transform: capitalize;
 }
 .negative-text {
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .analysis-grid {
@@ -363,7 +363,7 @@
   font-size: 0.7rem;
 }
 .debt-values small {
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .ranked-list > div {
