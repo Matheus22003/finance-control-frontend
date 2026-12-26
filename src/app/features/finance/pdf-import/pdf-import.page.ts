@@ -26,6 +26,16 @@ import {
 } from './pdf-import-api.service';
 import { pdfImportReadFailureMessage } from './pdf-import-error';
 
+type ImportStage = 'choose' | 'review' | 'confirm' | 'done' | 'resume';
+
+interface ImportStep {
+  key: 'document' | 'review' | 'confirm';
+  number: number;
+  label: string;
+  done: boolean;
+  current: boolean;
+}
+
 @Component({
   imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink],
   templateUrl: './pdf-import.page.html',
@@ -62,6 +72,73 @@ export class PdfImportPage {
   protected readonly importCount = computed(
     () => this.choices().filter((choice) => choice.decision === 'IMPORT').length,
   );
+  /** The items behind the total and the confirmation payload: same `choices()` source, only IMPORT. */
+  protected readonly importLines = computed(() => {
+    const items = new Map((this.draft()?.items ?? []).map((item) => [item.id, item]));
+    return this.choices().flatMap((choice) => {
+      const item = items.get(choice.itemId);
+      return choice.decision === 'IMPORT' && item ? [item] : [];
+    });
+  });
+  protected readonly skipCount = computed(
+    () => this.choices().filter((choice) => choice.decision === 'SKIP').length,
+  );
+  /**
+   * Net sum of the lines shown in the confirmation summary: the same `importLines()` (IMPORT choices only)
+   * that become the confirmation payload, incomes added and expenses subtracted.
+   */
+  protected readonly importNetCents = computed(() =>
+    this.importLines().reduce(
+      (total, item) =>
+        total + (item.entry.kind === 'INCOME' ? item.entry.amountCents : -item.entry.amountCents),
+      0,
+    ),
+  );
+  protected readonly importNetAbsolute = computed(() => Math.abs(this.importNetCents()));
+  protected readonly importNetSign = computed(() =>
+    this.importNetCents() > 0 ? '+' : this.importNetCents() < 0 ? '−' : '',
+  );
+  /** The one real position of the import flow; "retomar" and "concluída" are the two non-linear states. */
+  protected readonly stage = computed<ImportStage>(() => {
+    const draft = this.draft();
+    if (!draft) return this.draftId() ? 'resume' : 'choose';
+    if (draft.receipt) return 'done';
+    return this.summary() ? 'confirm' : 'review';
+  });
+  protected readonly steps = computed<ImportStep[]>(() => {
+    const steps: ImportStep[] = [
+      { key: 'document', number: 1, label: 'Escolha o documento', done: false, current: false },
+      { key: 'review', number: 2, label: 'Revise os lançamentos', done: false, current: false },
+      { key: 'confirm', number: 3, label: 'Confirme a importação', done: false, current: false },
+    ];
+    switch (this.stage()) {
+      case 'choose':
+        steps[0].current = true;
+        break;
+      case 'resume':
+        steps[0].done = true;
+        steps[1].label = 'Retomar importação';
+        steps[1].current = true;
+        break;
+      case 'review':
+        steps[0].done = true;
+        steps[1].current = true;
+        break;
+      case 'confirm':
+        steps[0].done = true;
+        steps[1].done = true;
+        steps[2].current = true;
+        break;
+      case 'done':
+        steps[0].done = true;
+        steps[1].done = true;
+        steps[2].done = true;
+        steps[2].current = true;
+        steps[2].label = 'Importação concluída';
+        break;
+    }
+    return steps;
+  });
   protected readonly reason: Record<ImportMatch['reason'], string> = {
     SAME_DATE_AMOUNT_DESCRIPTION: 'Mesma data, valor e descrição',
     SAME_DATE_AND_AMOUNT: 'Mesma data e valor',

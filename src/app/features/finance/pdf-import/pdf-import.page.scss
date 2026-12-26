@@ -107,3 +107,178 @@ fieldset {
 a {
   text-decoration: none;
 }
+
+/* UX-013 — barra de passos: o passo actual marca-se por peso, sublinhado, marcador e aria-current,
+   não só por cor. Em ecrã estreito passa a lista vertical para os rótulos não se cortarem. */
+.import-steps {
+  max-width: 56rem;
+  margin-bottom: 1rem;
+}
+.import-steps ol {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  flex-wrap: wrap;
+  row-gap: 0.4rem;
+  list-style: none;
+}
+.import-steps li {
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+.import-steps li:not(:last-child)::after {
+  content: '';
+  height: 2px;
+  margin-inline: 0.7rem;
+  flex: 1 1 1.25rem;
+  border-radius: 2px;
+  background: var(--border-subtle);
+}
+.import-steps li.done:not(:last-child)::after {
+  background: var(--action-primary);
+}
+.step-marker {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 2px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--background-elevated);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease;
+}
+.step-marker svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.6;
+}
+.import-steps li.done .step-marker,
+.import-steps li.current .step-marker {
+  border-color: var(--action-primary);
+  color: var(--action-primary);
+}
+.import-steps li.current .step-marker {
+  background: var(--action-primary-soft);
+}
+.step-label {
+  white-space: nowrap;
+}
+.import-steps li.current {
+  color: var(--text-primary);
+  font-weight: 800;
+}
+.import-steps li.current .step-label {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.28em;
+}
+@media (max-width: 640px) {
+  .import-steps ol {
+    display: grid;
+    gap: 0.3rem;
+  }
+  .import-steps li {
+    padding: 0.3rem 0.55rem;
+    border-radius: var(--radius-sm);
+  }
+  .import-steps li:not(:last-child)::after {
+    display: none;
+  }
+  .step-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .import-steps li.current {
+    background: var(--action-primary-soft);
+  }
+}
+
+/* UX-014 — resumo do que entra: lista limitada em altura (rola por dentro) para o botão de
+   confirmar não sair do alcance mesmo com dezenas de linhas. */
+.summary-list {
+  max-height: min(22rem, 45vh);
+  margin: 0.9rem 0 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--background-subtle);
+  list-style: none;
+}
+.summary-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+}
+.summary-line + .summary-line {
+  border-top: 1px solid var(--border-subtle);
+}
+.summary-line-text {
+  display: grid;
+  min-width: 0;
+  gap: 0.15rem;
+}
+.summary-line-text strong {
+  font-size: 0.86rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.summary-line-text span {
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+}
+.summary-amount {
+  flex: 0 0 auto;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.summary-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 2px solid var(--border-strong);
+}
+.panel .summary-total {
+  margin-top: 0.9rem;
+}
+.summary-total-label {
+  display: grid;
+  gap: 0.1rem;
+  font-weight: 750;
+}
+.summary-total-label small {
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+.summary-total-value {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}

@@ -1428,18 +1428,35 @@
   padding-top: 24px;
 }
 
+/* UX-012: o rótulo pode ocupar duas linhas e precisa de respiro em cima e em baixo.
+   Os dois rótulos (normal e "Excluindo…") partilham a mesma célula para o botão não
+   mudar de tamanho a meio do clique. */
 .confirmation-actions > button {
-  flex: 1 1 0;
+  flex: 1 1 auto;
 }
 
 .danger-button {
-  min-height: 42px;
-  padding: 0 15px;
+  display: inline-grid;
+  min-height: 44px;
+  padding: 0.5rem 15px;
   border: 0;
   border-radius: var(--radius-sm);
+  align-content: center;
+  justify-items: center;
   background: var(--status-negative);
   color: #ffffff;
   font-weight: 750;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.danger-button .danger-label {
+  grid-area: 1 / 1;
+}
+
+.danger-button .danger-label.is-hidden {
+  visibility: hidden;
 }
 
 .budget-actions {
