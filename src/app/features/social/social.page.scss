@@ -25,7 +25,7 @@
 }
 .social-alert.error {
   background: color-mix(in srgb, var(--status-negative) 12%, transparent);
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 .social-grid,
 .groups-layout {
@@ -180,7 +180,7 @@ textarea {
 .text-danger {
   margin-left: auto;
   background: transparent;
-  color: var(--status-negative);
+  color: var(--text-negative);
   font-size: 0.68rem;
   font-weight: 750;
 }

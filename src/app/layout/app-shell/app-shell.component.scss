@@ -123,7 +123,7 @@
 
 .support-button:hover {
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .support-button:disabled {
@@ -447,7 +447,35 @@
   }
 
   .sidebar-nav a {
+    position: relative;
     padding: 0;
+  }
+
+  /* A barra fica com 72 px, por isso o nome não cabe ao lado: aparece como
+     tooltip no rato e no foco de teclado. Reutiliza o rótulo já existente,
+     que continua escondido para o leitor de ecrã (o nome vem do aria-label). */
+  .sidebar-nav a:hover > span:not(.nav-badge),
+  .sidebar-nav a:focus-visible > span:not(.nav-badge),
+  .support-button:hover span,
+  .support-button:focus-visible span {
+    position: absolute;
+    top: 50%;
+    left: calc(100% + 10px);
+    z-index: 30;
+    width: auto;
+    height: auto;
+    padding: 6px 10px;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    background: var(--background-strong);
+    box-shadow: var(--shadow-md);
+    color: var(--text-inverse);
+    font-size: 0.76rem;
+    white-space: nowrap;
+    transform: translateY(-50%);
   }
 
   .nav-badge {

@@ -342,7 +342,7 @@ form {
   align-items: start;
   gap: 10px;
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
   font-size: 0.82rem;
   line-height: 1.45;
 }
@@ -410,7 +410,7 @@ form {
 
 .result-icon.error {
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .forgot-link {

@@ -16,6 +16,7 @@
   --status-positive-soft: #e1f5f1;
   --status-negative: #e86452;
   --status-negative-soft: #fff0ed;
+  --text-negative: #bf2f20;
   --status-pending: #c47d13;
   --status-pending-soft: #fff6df;
   --focus-ring: #006b62;
@@ -44,6 +45,7 @@
   --status-positive-soft: rgba(45, 212, 191, 0.13);
   --status-negative: #fb806f;
   --status-negative-soft: rgba(251, 128, 111, 0.13);
+  --text-negative: #fb806f;
   --status-pending: #f6c453;
   --status-pending-soft: rgba(246, 196, 83, 0.13);
   --focus-ring: #5eead4;
@@ -138,6 +140,18 @@ svg {
   margin: 0;
   color: var(--text-secondary);
   font-size: 0.95rem;
+}
+
+.page-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.page-header-actions .primary-button,
+.page-header-actions .secondary-button {
+  white-space: nowrap;
 }
 
 .primary-button,
@@ -298,7 +312,7 @@ svg {
 }
 
 .metric-card.negative strong {
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .content-card {
@@ -401,29 +415,11 @@ svg {
   .search-field {
     width: 100%;
   }
-
-  .metric-grid {
-    overflow-x: auto;
-    display: flex;
-    padding-bottom: 7px;
-    max-width: 100%;
-    margin-right: 0;
-    scrollbar-width: none;
-    scroll-snap-type: x mandatory;
-  }
-
-  .metric-grid::-webkit-scrollbar {
-    display: none;
-  }
-
-  .metric-card {
-    width: 220px;
-    min-width: 220px;
-    scroll-snap-align: start;
-  }
 }
 
-@media (max-width: 600px) {
+/* 601–720 px: o carrossel de cartões fixos escondia o «Saldo»; empilha.
+   721–767 px mantêm-se em linha, como estavam, porque cabem. */
+@media (max-width: 720px) {
   .metric-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -478,7 +474,7 @@ svg {
 }
 
 .field-error {
-  color: var(--status-negative);
+  color: var(--text-negative);
   font-size: 0.78rem;
   font-weight: 650;
 }

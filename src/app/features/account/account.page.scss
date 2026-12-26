@@ -119,7 +119,7 @@
   font-weight: 750;
 }
 .text-button.danger {
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 .switch-row {
   display: flex;
@@ -271,7 +271,7 @@
 .danger-label {
   display: inline-block;
   margin-bottom: 8px;
-  color: var(--status-negative);
+  color: var(--text-negative);
   font-size: 0.72rem;
   font-weight: 850;
   letter-spacing: 0.12em;
@@ -314,7 +314,7 @@
 }
 .danger-message {
   background: color-mix(in srgb, var(--status-negative) 12%, var(--background-primary));
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 .loading-card {
   padding: 32px;

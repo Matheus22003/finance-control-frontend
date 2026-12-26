@@ -45,7 +45,7 @@
   border-radius: 12px;
   place-items: center;
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
   font-size: 0.68rem;
   font-weight: 850;
 }
@@ -111,7 +111,7 @@
 
 .debt-actions button.danger:hover {
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .debt-actions svg {
@@ -290,7 +290,7 @@
 
 .payment-status.rejected {
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .payment-actions {
@@ -719,7 +719,7 @@
 }
 
 .split-summary strong {
-  color: var(--status-negative);
+  color: var(--text-negative);
 }
 
 .split-summary.valid {
@@ -773,7 +773,7 @@
   align-items: center;
   gap: 9px;
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
   font-size: 0.76rem;
   font-weight: 700;
 }
@@ -823,7 +823,7 @@
   border-radius: 16px;
   place-items: center;
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
   font-size: 1.5rem;
 }
 
@@ -1097,7 +1097,7 @@
   padding: 10px 12px;
   border-radius: 10px;
   background: var(--status-negative-soft);
-  color: var(--status-negative);
+  color: var(--text-negative);
   font-size: 0.68rem;
   line-height: 1.45;
 }
