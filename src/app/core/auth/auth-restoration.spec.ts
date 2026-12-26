@@ -225,6 +225,82 @@ describe('session bootstrap refresh resilience (UX-020b)', () => {
     http.verify();
   });
 
+  // QA Release condition 3: a server slower than the old split windows (2.6 s / 2.4 s / 1.2 s) but well inside the
+  // 10 s a single refresh always had must still restore the session. Coexists with the dead-path timeout test below.
+  it('restores the session in /finance when the server answers the refresh after 3 000 ms', async () => {
+    const startedAt = Date.now();
+    const pending = http.expectOne('/api/v1/auth/refresh');
+
+    await vi.advanceTimersByTimeAsync(2_999);
+    expect(pending.cancelled).toBe(false);
+    expect(status.done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(pending.cancelled).toBe(false);
+    pending.flush(sessionPayload());
+    await status.donePromise;
+
+    expect(Date.now() - startedAt).toBe(3_000);
+    expect(status.done).toBe(true);
+    expect(TestBed.inject(AuthService).isAuthenticated()).toBe(true);
+    expect(TestBed.inject(AuthService).accessToken()).toBe('restored-access-token');
+    const harness = await RouterTestingHarness.create('/finance');
+    expect(TestBed.inject(Router).url).toBe('/finance');
+    expect(harness.routeNativeElement?.textContent).toContain('Protected route');
+    expect(warn).not.toHaveBeenCalled();
+    http.expectNone('/api/v1/auth/refresh');
+    http.verify();
+  });
+
+  it('restores the session when a retry answers 3 000 ms after it started', async () => {
+    failWithoutResponse(http.expectOne('/api/v1/auth/refresh'));
+    await vi.advanceTimersByTimeAsync(firstDelay);
+    const retry = http.expectOne('/api/v1/auth/refresh');
+
+    // The first retry shares the remaining budget: (10 000 - 400 - 1 200) / 2 = 4 200 ms, enough for a 3 s server.
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(retry.cancelled).toBe(false);
+    retry.flush(sessionPayload());
+    await status.donePromise;
+
+    expect(TestBed.inject(AuthService).isAuthenticated()).toBe(true);
+    const harness = await RouterTestingHarness.create('/finance');
+    expect(TestBed.inject(Router).url).toBe('/finance');
+    expect(harness.routeNativeElement?.textContent).toContain('Protected route');
+    expect(warn).toHaveBeenCalledTimes(1);
+    http.expectNone('/api/v1/auth/refresh');
+    http.verify();
+  });
+
+  it('bounds the retries after the first failure to the 10 s boot budget', async () => {
+    const startedAt = Date.now();
+    failWithoutResponse(http.expectOne('/api/v1/auth/refresh'));
+
+    await vi.advanceTimersByTimeAsync(firstDelay - 1);
+    http.expectNone('/api/v1/auth/refresh');
+    await vi.advanceTimersByTimeAsync(1);
+    const retry = http.expectOne('/api/v1/auth/refresh');
+    expect(status.done).toBe(false);
+
+    // First retry gets its share: (10 000 - 400 - 1 200) / 2 = 4 200 ms. Hanging there is a TimeoutError (never
+    // retried), so there is no third POST and the boot gives up at 400 + 4 200 = 4 600 ms, inside the 10 s budget.
+    await vi.advanceTimersByTimeAsync(4_199);
+    expect(retry.cancelled).toBe(false);
+    expect(status.done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await status.donePromise;
+
+    expect(retry.cancelled).toBe(true);
+    expect(status.done).toBe(true);
+    expect(Date.now() - startedAt).toBe(firstDelay + 4_200);
+    expect(Date.now() - startedAt).toBeLessThanOrEqual(REFRESH_TIMEOUT_MS);
+    expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+    http.expectNone('/api/v1/auth/refresh');
+    const harness = await RouterTestingHarness.create('/finance');
+    expect(TestBed.inject(Router).url).toBe('/login');
+    http.verify();
+  });
+
   it('does not retry a timeout: one attempt is cancelled at REFRESH_TIMEOUT_MS and public routes mount', async () => {
     const startedAt = Date.now();
     const pending = http.expectOne('/api/v1/auth/refresh');

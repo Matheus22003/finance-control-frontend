@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import {
   catchError,
+  defer,
   finalize,
   Observable,
   of,
@@ -30,6 +31,9 @@ const LEGACY_SESSION_KEY = 'finance-control.session';
 export const REFRESH_TIMEOUT_MS = 10_000;
 // Waits before the first and second boot retries; they add up to 1.6 s, well inside the BFF refresh reuse grace window (10 s).
 export const REFRESH_RETRY_DELAYS_MS = [400, 1_200] as const;
+// The first attempt keeps the full REFRESH_TIMEOUT_MS patience (what a single attempt had before the retries existed).
+// Only after it fails do the retries share what is left of the boot budget, so a slow but valid refresh is never cut
+// short and the whole sequence still cannot outlast the single attempt it replaces (<= REFRESH_TIMEOUT_MS of clock).
 
 // Only a failure without any HTTP response is retried; an HTTP answer (401, 4xx, 5xx) is the server's verdict.
 // The TimeoutError of the per-attempt timeout is deliberately left out of the retry: it only happens after
@@ -127,10 +131,28 @@ export class AuthService {
 
   refreshAccessToken(timeoutMs = REFRESH_TIMEOUT_MS): Observable<LoginResponse> {
     if (!this.refreshRequest) {
+      const deadline = Date.now() + timeoutMs;
+      let attemptsStarted = 0;
       let warned = false;
-      this.refreshRequest = this.http.post<LoginResponse>('/api/v1/auth/refresh', {}).pipe(
-        // timeout per attempt (inner) and retry around it (outer), so each attempt has its own deadline.
-        timeout({ first: timeoutMs }),
+      this.refreshRequest = defer(() => {
+        const attempt = attemptsStarted++;
+        const pendingWaits = REFRESH_RETRY_DELAYS_MS.slice(attempt).reduce(
+          (total, wait) => total + wait,
+          0,
+        );
+        const attemptsLeft = REFRESH_RETRY_DELAYS_MS.length + 1 - attempt;
+        const sharedRetryTimeoutMs = Math.floor(
+          (deadline - Date.now() - pendingWaits) / attemptsLeft,
+        );
+        // Attempt 0 (the first request) is never shortened: it keeps the caller's full timeoutMs.
+        // Retries get an equal share of what is left after the pending waits are reserved, so the whole
+        // sequence ends by the deadline even if every retry hangs.
+        const attemptTimeoutMs =
+          attempt === 0 ? timeoutMs : Math.max(1, Math.min(timeoutMs, sharedRetryTimeoutMs));
+        return this.http
+          .post<LoginResponse>('/api/v1/auth/refresh', {})
+          .pipe(timeout({ first: attemptTimeoutMs }));
+      }).pipe(
         // One diagnostic line per refresh sequence (the closure is per shared chain), on the first attempt
         // that fails without an HTTP response. Never tokens, cookies, e-mails or URLs.
         tap({
@@ -144,10 +166,15 @@ export class AuthService {
         retry({
           count: REFRESH_RETRY_DELAYS_MS.length,
           delay: (error: unknown, retryCount: number) => {
-            if (!isRefreshWithoutHttpResponse(error) || !this.canRescheduleRefresh()) {
+            const waitMs = REFRESH_RETRY_DELAYS_MS[retryCount - 1];
+            if (
+              !isRefreshWithoutHttpResponse(error) ||
+              !this.canRescheduleRefresh() ||
+              Date.now() + waitMs >= deadline
+            ) {
               return throwError(() => error);
             }
-            return timer(REFRESH_RETRY_DELAYS_MS[retryCount - 1]);
+            return timer(waitMs);
           },
         }),
         // After the retry loop: setSession runs once, for the successful response only.
