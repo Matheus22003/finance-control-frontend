@@ -1,6 +1,19 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { catchError, finalize, Observable, of, shareReplay, tap, timeout } from 'rxjs';
+import {
+  catchError,
+  defer,
+  finalize,
+  Observable,
+  of,
+  retry,
+  shareReplay,
+  tap,
+  throwError,
+  timeout,
+  TimeoutError,
+  timer,
+} from 'rxjs';
 
 import {
   ChangePasswordRequest,
@@ -16,6 +29,24 @@ import {
 
 const LEGACY_SESSION_KEY = 'finance-control.session';
 export const REFRESH_TIMEOUT_MS = 10_000;
+// Boot budget for the whole refresh sequence (attempts and waits included), so a dead path costs seconds, not 3 x timeout.
+export const REFRESH_BOOT_BUDGET_MS = 8_000;
+// Waits before the first and second boot retries, both well inside the BFF refresh reuse grace window.
+export const REFRESH_RETRY_DELAYS_MS = [400, 1_200] as const;
+
+// Only a failure without any HTTP response is retried; an HTTP answer (401, 4xx, 5xx) is the server's verdict.
+function isRefreshWithoutHttpResponse(error: unknown): boolean {
+  if (error instanceof TimeoutError) return true;
+  return error instanceof HttpErrorResponse && error.status === 0;
+}
+
+// Single diagnostic line: error name/message and status 0 only, never tokens, cookies, e-mails or URLs.
+function warnRefreshWithoutHttpResponse(error: unknown): void {
+  const cause = error instanceof HttpErrorResponse ? error.error : error;
+  const name = cause instanceof Error ? cause.name : 'UnknownError';
+  const message = cause instanceof Error ? cause.message : '';
+  console.warn('[auth] refresh de arranque sem resposta HTTP', { name, message, status: 0 });
+}
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -36,8 +67,39 @@ export class AuthService {
 
   initialize(timeoutMs = REFRESH_TIMEOUT_MS): Promise<void> {
     return new Promise((resolve) => {
-      this.refreshAccessToken(timeoutMs)
-        .pipe(catchError(() => of(null)))
+      const deadline = Date.now() + REFRESH_BOOT_BUDGET_MS;
+      let attempt = 0;
+      let warned = false;
+      defer(() => {
+        // Each attempt gets an equal share of what is left of the boot budget, capped by the caller's timeout.
+        const attemptsLeft = REFRESH_RETRY_DELAYS_MS.length + 1 - attempt++;
+        const attemptTimeoutMs = Math.min(
+          timeoutMs,
+          Math.max(1, Math.floor((deadline - Date.now()) / attemptsLeft)),
+        );
+        return this.refreshAccessToken(attemptTimeoutMs);
+      })
+        .pipe(
+          tap({
+            error: (error: unknown) => {
+              if (!warned && isRefreshWithoutHttpResponse(error)) {
+                warned = true;
+                warnRefreshWithoutHttpResponse(error);
+              }
+            },
+          }),
+          retry({
+            count: REFRESH_RETRY_DELAYS_MS.length,
+            delay: (error: unknown, retryCount: number) => {
+              const waitMs = REFRESH_RETRY_DELAYS_MS[retryCount - 1];
+              if (!isRefreshWithoutHttpResponse(error) || Date.now() + waitMs >= deadline) {
+                return throwError(() => error);
+              }
+              return timer(waitMs);
+            },
+          }),
+          catchError(() => of(null)),
+        )
         .subscribe({ complete: resolve });
     });
   }
