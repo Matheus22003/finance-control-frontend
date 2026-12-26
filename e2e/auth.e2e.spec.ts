@@ -10,6 +10,24 @@ test.describe('Autenticação e sessão', () => {
     await expect(page.getByRole('heading', { name: 'Bem-vindo de volta' })).toBeVisible();
   });
 
+  test('só habilita o Entrar quando os dois campos são válidos', async ({ page }) => {
+    await page.goto('/login');
+    const entrar = page.getByRole('button', { name: 'Entrar', exact: true });
+
+    await expect(entrar).toBeDisabled();
+
+    await page.locator('#email').fill('sem-arroba');
+    await page.locator('#password').fill('Senha123!');
+    await expect(entrar).toBeDisabled();
+
+    await page.locator('#email').fill('demo@financecontrol.local');
+    await page.locator('#password').fill('');
+    await expect(entrar).toBeDisabled();
+
+    await page.locator('#password').fill('ChangeMe123!');
+    await expect(entrar).toBeEnabled();
+  });
+
   test('mantém o visitante no login quando as credenciais são inválidas', async ({ page }) => {
     await page.goto('/login');
     await page.locator('#email').fill('demo@financecontrol.local');

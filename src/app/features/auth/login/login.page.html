@@ -130,7 +130,11 @@
 
         <a class="forgot-link" routerLink="/forgot-password">Esqueci minha senha</a>
 
-        <button class="primary-button submit-button" type="submit" [disabled]="isSubmitting()">
+        <button
+          class="primary-button submit-button"
+          type="submit"
+          [disabled]="isSubmitting() || form.invalid"
+        >
           @if (isSubmitting()) {
             <span class="spinner" aria-hidden="true"></span>
             Entrando…
