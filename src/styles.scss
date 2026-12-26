@@ -1,5 +1,7 @@
 :root {
-  --font-sans: 'Inter', 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  /* Pilha do sistema, assumida e declarada: o produto não serve a fonte Inter (zero @font-face),
+     por isso não a pede. O que o utilizador vê é a fonte do seu sistema. */
+  --font-sans: 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --background-primary: #f5f8fa;
   --background-elevated: #ffffff;
   --background-subtle: #eef4f5;
