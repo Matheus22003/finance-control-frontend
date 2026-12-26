@@ -121,6 +121,7 @@ async function expectDangerButtonFits(
   trigger: ReturnType<Page['getByRole']>,
   gate: Gate,
   viewport: { width: number; height: number },
+  theme: 'light' | 'dark' = 'light',
 ): Promise<void> {
   await trigger.click();
   await waitForModalToSettle(page);
@@ -129,6 +130,14 @@ async function expectDangerButtonFits(
   await expect(dangerButton).toBeVisible();
   const before = await measureDangerButton(page);
   expect(before.text).toBe('Excluir permanentemente');
+  if (theme === 'dark') {
+    // Dark tokens apply inside the modal too (elevated surface is dark, not the light card colour).
+    // `.confirmation-modal` is itself the alertdialog element.
+    const surface = await dialog.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(surface).not.toBe('rgb(255, 255, 255)');
+    const [r, g, b] = surface.match(/\d+(\.\d+)?/g)!.map(Number);
+    expect(Math.max(r, g, b), `fundo do modal no tema escuro: ${surface}`).toBeLessThan(128);
+  }
   expectLabelFits(before, viewport);
   if (viewport.width <= 480) {
     expect(before.lines, 'rótulo em uma linha no celular').toBe(1);
@@ -272,6 +281,7 @@ for (const scenario of financeCases) {
     await page.goto('/finance', { waitUntil: 'domcontentloaded' });
     if (scenario.theme === 'dark') {
       await page.locator('html').evaluate((el) => el.setAttribute('data-theme', 'dark'));
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     }
     await expect(page.locator('.metric-grid .metric-card').first()).toBeVisible();
     const dialogTitle = page.getByRole('heading', { name: 'Excluir lançamento?' });
@@ -284,6 +294,7 @@ for (const scenario of financeCases) {
       page.getByRole('button', { name: 'Excluir Despesa fictícia' }),
       gate,
       scenario.viewport,
+      scenario.theme === 'dark' ? 'dark' : 'light',
     );
     expect(deletes).toEqual(['/api/v1/finance/expenses/e1']);
     await expect(page.getByText('Lançamento excluído com sucesso.')).toBeVisible();
