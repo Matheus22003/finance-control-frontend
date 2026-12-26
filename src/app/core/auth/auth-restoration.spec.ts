@@ -358,6 +358,136 @@ describe('session bootstrap refresh resilience (UX-020b)', () => {
     http.verify();
   });
 
+  // Passo 1.5 do reteste em produção (PARECER-RETESTE-UX020B-PASSO1.5-20261226.md): a guarda era avaliada só ao armar
+  // a espera. Uma página que sai com a espera armada (pagehide) ou que é restaurada do bfcache não pode enviar o POST
+  // da repetição. Os números 400, 1 200 e 100 ms estão escritos aqui de propósito, para prender o teste a latências reais.
+
+  it('abandons the armed 400 ms wait when the page fires pagehide before it is fulfilled', async () => {
+    const startedAt = Date.now();
+    failWithoutResponse(http.expectOne('/api/v1/auth/refresh'));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(status.done).toBe(false);
+    http.expectNone('/api/v1/auth/refresh');
+
+    window.dispatchEvent(new Event('pagehide'));
+    await vi.advanceTimersByTimeAsync(300);
+    await status.donePromise;
+
+    expect(Date.now() - startedAt).toBe(400);
+    expect(status.done).toBe(true);
+    expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
+    http.expectNone('/api/v1/auth/refresh');
+    expect(warn).toHaveBeenCalledTimes(1);
+    const harness = await RouterTestingHarness.create('/finance');
+    expect(TestBed.inject(Router).url).toBe('/login');
+    await vi.advanceTimersByTimeAsync(REFRESH_TIMEOUT_MS);
+    http.expectNone('/api/v1/auth/refresh');
+    http.verify();
+  });
+
+  it('abandons the armed 1.2 s wait when the page fires pagehide before it is fulfilled', async () => {
+    const startedAt = Date.now();
+    failWithoutResponse(http.expectOne('/api/v1/auth/refresh'));
+    await vi.advanceTimersByTimeAsync(400);
+    // The first retry leaves on time; its failure arms the 1 200 ms wait.
+    failWithoutResponse(http.expectOne('/api/v1/auth/refresh'));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(status.done).toBe(false);
+    http.expectNone('/api/v1/auth/refresh');
+
+    window.dispatchEvent(new Event('pagehide'));
+    await vi.advanceTimersByTimeAsync(1_100);
+    await status.donePromise;
+
+    expect(Date.now() - startedAt).toBe(1_600);
+    expect(status.done).toBe(true);
+    expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
+    http.expectNone('/api/v1/auth/refresh');
+    expect(warn).toHaveBeenCalledTimes(1);
+    const harness = await RouterTestingHarness.create('/finance');
+    expect(TestBed.inject(Router).url).toBe('/login');
+    await vi.advanceTimersByTimeAsync(REFRESH_TIMEOUT_MS);
+    http.expectNone('/api/v1/auth/refresh');
+    http.verify();
+  });
+
+  it('abandons an armed wait when the page resumes from the back/forward cache (pageshow persisted)', async () => {
+    failWithoutResponse(http.expectOne('/api/v1/auth/refresh'));
+    await vi.advanceTimersByTimeAsync(100);
+
+    // A short stay in the back/forward cache: the wait is not late enough to be told apart by the clock, so only the
+    // pageshow persisted=true flag stops it. The pagehide of the freeze may arrive later (measured in production).
+    vi.setSystemTime(Date.now() + 50);
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    await vi.advanceTimersByTimeAsync(300);
+    await status.donePromise;
+
+    expect(status.done).toBe(true);
+    expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
+    http.expectNone('/api/v1/auth/refresh');
+    expect(warn).toHaveBeenCalledTimes(1);
+    const harness = await RouterTestingHarness.create('/finance');
+    expect(TestBed.inject(Router).url).toBe('/login');
+    await vi.advanceTimersByTimeAsync(REFRESH_TIMEOUT_MS);
+    http.expectNone('/api/v1/auth/refresh');
+    http.verify();
+  });
+
+  it('does not send the armed retry when the frozen timer resumes before the pageshow handler runs', async () => {
+    failWithoutResponse(http.expectOne('/api/v1/auth/refresh'));
+    await vi.advanceTimersByTimeAsync(100);
+
+    // The frozen timer resumes first: 5 400 ms have passed for a 400 ms wait, so the wait was suspended with the page.
+    // No lifecycle event has arrived yet; the late clock alone already blocks the retry.
+    vi.setSystemTime(Date.now() + 5_000);
+    await vi.advanceTimersByTimeAsync(300);
+    await status.donePromise;
+
+    expect(status.done).toBe(true);
+    expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
+    http.expectNone('/api/v1/auth/refresh');
+    expect(warn).toHaveBeenCalledTimes(1);
+
+    // The lifecycle handlers arrive late; there is nothing left to send.
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    window.dispatchEvent(new Event('pagehide'));
+    await vi.advanceTimersByTimeAsync(REFRESH_TIMEOUT_MS);
+    http.expectNone('/api/v1/auth/refresh');
+    const harness = await RouterTestingHarness.create('/finance');
+    expect(TestBed.inject(Router).url).toBe('/login');
+    http.verify();
+  });
+
+  it('abandons an armed wait when the document becomes hidden before it is fulfilled', async () => {
+    failWithoutResponse(http.expectOne('/api/v1/auth/refresh'));
+    await vi.advanceTimersByTimeAsync(100);
+    setVisibility('hidden');
+    await vi.advanceTimersByTimeAsync(300);
+    await status.donePromise;
+
+    expect(status.done).toBe(true);
+    expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
+    http.expectNone('/api/v1/auth/refresh');
+    expect(warn).toHaveBeenCalledTimes(1);
+    http.verify();
+  });
+
+  it('keeps the armed retry after a pageshow that is not persisted', async () => {
+    failWithoutResponse(http.expectOne('/api/v1/auth/refresh'));
+    await vi.advanceTimersByTimeAsync(100);
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }));
+    await vi.advanceTimersByTimeAsync(300);
+    http.expectOne('/api/v1/auth/refresh').flush(sessionPayload());
+    await status.donePromise;
+
+    expect(TestBed.inject(AuthService).isAuthenticated()).toBe(true);
+    const harness = await RouterTestingHarness.create('/finance');
+    expect(TestBed.inject(Router).url).toBe('/finance');
+    expect(warn).toHaveBeenCalledTimes(1);
+    http.expectNone('/api/v1/auth/refresh');
+    http.verify();
+  });
+
   it('shares the retry chain between two concurrent callers of refreshAccessToken', async () => {
     const auth = TestBed.inject(AuthService);
     const first = lastValueFrom(auth.refreshAccessToken());

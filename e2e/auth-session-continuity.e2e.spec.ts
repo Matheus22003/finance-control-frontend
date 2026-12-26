@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 // All auth traffic below is intercepted. Cookies/tokens are synthetic fixtures.
 test.describe('Session restoration across tabs', () => {
@@ -197,4 +197,91 @@ test.describe('Bootstrap refresh resilience without HTTP response', () => {
     await expect(page.locator('app-login-page')).toBeVisible();
     expect(calls).toBe(1);
   });
+
+  // Step 1.5 of the production retest (PARECER-RETESTE-UX020B-PASSO1.5-20261226.md): the first refresh fails without
+  // response, the 400 ms wait is armed, and the page leaves before it is fulfilled. The armed retry must not be sent.
+  // The lifecycle event is dispatched from inside the page, a fixed time after the aborted refresh rejects, because
+  // the headless Chromium used here does not keep pages in the back/forward cache; the unit tests cover the frozen
+  // timer ordering seen in production.
+  test('abandons the armed 400 ms retry when pagehide fires while the wait is pending', async ({
+    page,
+  }) => {
+    const calls = await watchAbortedRefreshes(page, { afterFailure: 1, event: 'pagehide' });
+    await page.goto('/finance', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(1_200);
+
+    expect(calls.count()).toBe(1);
+  });
+
+  test('abandons the armed 1.2 s retry when pagehide fires while the wait is pending', async ({
+    page,
+  }) => {
+    const calls = await watchAbortedRefreshes(page, { afterFailure: 2, event: 'pagehide' });
+    await page.goto('/finance', { waitUntil: 'domcontentloaded' });
+    // The first retry leaves on time (2 POST); the pagehide lands right after its failure, inside the 1.2 s wait.
+    await page.waitForTimeout(2_200);
+
+    expect(calls.count()).toBe(2);
+  });
+
+  // Back/forward cache restoration: the restored page fires pageshow with persisted=true (and, as measured in
+  // production, the pagehide of the freeze in the same millisecond). The armed retry must not be sent from there.
+  test('abandons the armed retry when the page is restored from the back/forward cache', async ({
+    page,
+  }) => {
+    const calls = await watchAbortedRefreshes(page, { afterFailure: 1, event: 'restored' });
+    await page.goto('/finance', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(1_200);
+
+    expect(calls.count()).toBe(1);
+  });
 });
+
+// Counts refresh POSTs and aborts them without response. Some tests ask the page to dispatch a lifecycle event a
+// little after one of those failures (in production: 100 ms), so it lands while the retry wait is already armed.
+async function watchAbortedRefreshes(
+  page: Page,
+  trigger?: { afterFailure: number; event: 'pagehide' | 'restored' },
+): Promise<{ count: () => number }> {
+  let calls = 0;
+  await page.route('**/api/**', async (route) => {
+    if (new URL(route.request().url()).pathname !== '/api/v1/auth/refresh') {
+      await route.fulfill({ status: 404, json: {} });
+      return;
+    }
+    calls++;
+    await route.abort('failed');
+  });
+  if (trigger) {
+    await page.addInitScript(
+      ({ afterFailure, event }: { afterFailure: number; event: 'pagehide' | 'restored' }) => {
+        const realFetch = window.fetch.bind(window);
+        let failures = 0;
+        window.fetch = (...args: Parameters<typeof fetch>) => {
+          const input = args[0];
+          const url =
+            typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+          const response = realFetch(...args);
+          if (url.includes('/api/v1/auth/refresh')) {
+            response.catch(() => {
+              failures++;
+              if (failures !== afterFailure) return;
+              setTimeout(() => {
+                if (event === 'pagehide') {
+                  window.dispatchEvent(new Event('pagehide'));
+                } else {
+                  // Restored from the back/forward cache with its pagehide handler not having run (production saw
+                  // both events in the same millisecond, the timer possibly first).
+                  window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+                }
+              }, 100);
+            });
+          }
+          return response;
+        };
+      },
+      trigger,
+    );
+  }
+  return { count: () => calls };
+}

@@ -4,6 +4,7 @@ import {
   catchError,
   defer,
   finalize,
+  mergeMap,
   Observable,
   of,
   retry,
@@ -31,6 +32,9 @@ const LEGACY_SESSION_KEY = 'finance-control.session';
 export const REFRESH_TIMEOUT_MS = 10_000;
 // Waits before the first and second boot retries; they add up to 1.6 s, well inside the BFF refresh reuse grace window (10 s).
 export const REFRESH_RETRY_DELAYS_MS = [400, 1_200] as const;
+// A retry wait that fires this much later than it was armed to was suspended with the page, not merely delayed by a
+// busy main thread: a page frozen in the back/forward cache resumes its pending timers whole seconds late.
+const REFRESH_RETRY_LATENESS_TOLERANCE_MS = 250;
 // The first attempt keeps the full REFRESH_TIMEOUT_MS patience (what a single attempt had before the retries existed).
 // Only after it fails do the retries share what is left of the boot budget, so a slow but valid refresh is never cut
 // short and the whole sequence still cannot outlast the single attempt it replaces (<= REFRESH_TIMEOUT_MS of clock).
@@ -74,13 +78,34 @@ export class AuthService {
     const onPageHide = (): void => {
       this.pageLeft.value = true;
     };
+    // A page restored from the back/forward cache can resume before its pagehide handler has run (measured in
+    // production: pageshow persisted=true and the frozen boot wait fire in the same millisecond). Nobody is waiting
+    // for the old page's refresh anymore, so a restored page never reschedules either.
+    const onPageShow = (event: PageTransitionEvent): void => {
+      if (event.persisted) this.pageLeft.value = true;
+    };
     window.addEventListener('pagehide', onPageHide);
-    inject(DestroyRef).onDestroy(() => window.removeEventListener('pagehide', onPageHide));
+    window.addEventListener('pageshow', onPageShow);
+    inject(DestroyRef).onDestroy(() => {
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
+    });
   }
 
-  // A hidden document or one that fired pagehide must not schedule another refresh: nobody is waiting for it anymore.
+  // A hidden document, one that fired pagehide or one resumed from the back/forward cache must not send another
+  // refresh: nobody is waiting for it anymore.
   private canRescheduleRefresh(): boolean {
     return !this.pageLeft.value && document.visibilityState === 'visible';
+  }
+
+  // Checked when the retry is actually sent, not only when its wait is armed: the page may have left (or been frozen
+  // and resumed from the back/forward cache) in the meantime. A wait that fires late was frozen with the page, which
+  // also covers the case where the timer resumes before the pageshow/pagehide handlers have run.
+  private canSendArmedRetry(armedAt: number, waitMs: number): boolean {
+    return (
+      this.canRescheduleRefresh() &&
+      Date.now() - armedAt <= waitMs + REFRESH_RETRY_LATENESS_TOLERANCE_MS
+    );
   }
 
   initialize(): Promise<void> {
@@ -174,7 +199,15 @@ export class AuthService {
             ) {
               return throwError(() => error);
             }
-            return timer(waitMs);
+            // The guard above only decides whether arming the wait makes sense. Whether the retry may actually be
+            // sent is decided again when the wait is fulfilled: the page may have left (or been frozen and resumed
+            // from the back/forward cache) in the meantime, and then the armed retry is abandoned instead.
+            const armedAt = Date.now();
+            return timer(waitMs).pipe(
+              mergeMap(() =>
+                this.canSendArmedRetry(armedAt, waitMs) ? of(0) : throwError(() => error),
+              ),
+            );
           },
         }),
         // After the retry loop: setSession runs once, for the successful response only.
