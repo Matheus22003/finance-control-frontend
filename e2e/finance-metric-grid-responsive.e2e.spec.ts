@@ -7,13 +7,18 @@ const stackedViewports: Viewport[] = [
   { width: 390, height: 844 },
   { width: 600, height: 900 },
 ];
-/** 601–720 px: faixa que a UX-016 deixou em dívida (o Saldo ia parar a x≈778). */
+/** 601–720 px: faixa que a UX-016 deixou em dívida (o Saldo ia parar a x≈778).
+ *  721 e 752 px entram porque a regra dos três cartões vale até 767 px e o valor
+ *  passa a 14 px nessa faixa: a fronteira dos 768 px, onde a letra sobe a 19,2 px,
+ *  é sítio para o valor voltar a partir sem que ninguém veja. */
 const compactRowViewports: Viewport[] = [
   { width: 601, height: 900 },
   { width: 620, height: 900 },
   { width: 660, height: 900 },
   { width: 700, height: 900 },
   { width: 720, height: 900 },
+  { width: 721, height: 900 },
+  { width: 752, height: 900 },
 ];
 const inlineViewports: Viewport[] = [
   { width: 768, height: 1024 },
@@ -241,7 +246,7 @@ test.describe('Cartões de resumo de Finanças (UX-016)', () => {
     }
   });
 
-  test('601–720 px: os três cartões na mesma linha, Saldo completo e valor largo numa linha', async ({
+  test('601–720 px (e a fronteira 721/752): os três cartões na mesma linha, Saldo completo e valor largo numa linha', async ({
     page,
   }) => {
     // Valores largos: -R$ 987.654,32 é o pior caso do cartão estreito.
@@ -303,7 +308,7 @@ test.describe('Cartões de resumo de Finanças (UX-016)', () => {
 });
 
 const headerWidths = [721, 752, 768, 800, 860, 900, 901, 1000, 1100, 1180, 1199];
-const narrowWidths = [320, 360, 375, 390, 414, 480, 600];
+const narrowWidths = [320, 360, 375, 390, 400, 401, 414, 480, 600];
 
 async function readHeader(page: Page) {
   return page.evaluate(() => {
@@ -346,10 +351,7 @@ async function readHeader(page: Page) {
   });
 }
 
-function expectHeaderIntact(
-  result: Awaited<ReturnType<typeof readHeader>>,
-  width: number,
-): void {
+function expectHeaderIntact(result: Awaited<ReturnType<typeof readHeader>>, width: number): void {
   expect(result.viewportWidth).toBe(width);
   expect(result.scrollWidth, `a ${width} px não pode haver rolagem horizontal`).toBe(width);
   expect(
@@ -391,9 +393,7 @@ test.describe('Cabeçalho de Finanças (UX-017)', () => {
     }
   });
 
-  test('a 752 px a barra compacta mostra o nome no rato e no foco de teclado', async ({
-    page,
-  }) => {
+  test('a 752 px a barra compacta mostra o nome no rato e no foco de teclado', async ({ page }) => {
     await mockApi(page);
     await page.setViewportSize({ width: 752, height: 900 });
     await page.goto('/finance', { waitUntil: 'domcontentloaded' });
@@ -530,11 +530,20 @@ test.describe('Contraste de «Despesas» (UX-016 / P3)', () => {
           // pai dá o número errado quando há alfa (o ícone está sobre 13 % de vermelho).
           const parse = (value: string) => {
             const parts = (value.match(/[\d.]+/g) ?? ['0', '0', '0']).map(Number);
-            return { r: parts[0], g: parts[1], b: parts[2], a: parts[3] === undefined ? 1 : parts[3] };
+            return {
+              r: parts[0],
+              g: parts[1],
+              b: parts[2],
+              a: parts[3] === undefined ? 1 : parts[3],
+            };
           };
           const element = document.querySelector<HTMLElement>(selector)!;
           const layers: ReturnType<typeof parse>[] = [];
-          for (let node = element; node && node !== document.documentElement; node = node.parentElement) {
+          for (
+            let node = element;
+            node && node !== document.documentElement;
+            node = node.parentElement
+          ) {
             const color = parse(window.getComputedStyle(node).backgroundColor);
             if (color.a > 0) layers.push(color);
           }
@@ -585,9 +594,10 @@ test.describe('Contraste de «Despesas» (UX-016 / P3)', () => {
     expect(result.sites).toHaveLength(4);
     for (const site of result.sites) {
       expect(site.color, `${site.key} usa o token de texto`).toBe(hexToRgb(result.textToken));
-      expect(site.ratio, `${site.key}: ${site.color} sobre ${site.background}`).toBeGreaterThanOrEqual(
-        4.5,
-      );
+      expect(
+        site.ratio,
+        `${site.key}: ${site.color} sobre ${site.background}`,
+      ).toBeGreaterThanOrEqual(4.5);
     }
     for (const surface of textSurfaces.light) {
       expect(

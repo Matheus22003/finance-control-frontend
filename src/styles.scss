@@ -225,10 +225,14 @@ svg {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
+  /* Os filtros (segmentado, mês/categoria, busca) somam mais que a coluna
+     entre 721 e ~1000 px; sem quebra, a busca saía do ecrã a 901 px. */
+  flex-wrap: wrap;
 }
 
 .segmented-control {
   display: inline-flex;
+  max-width: 100%;
   padding: 4px;
   border: 1px solid var(--border-subtle);
   border-radius: 11px;
@@ -236,6 +240,7 @@ svg {
 }
 
 .segmented-control button {
+  min-width: 0;
   min-height: 34px;
   padding: 0 13px;
   border: 0;
@@ -244,6 +249,11 @@ svg {
   color: var(--text-secondary);
   font-size: 0.76rem;
   font-weight: 700;
+  /* Com a fonte de recurso do CI «Despesas» não caía nos 3 botões iguais de
+     320 px; o corte é só o último recurso, o rótulo cabe na largura normal. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .segmented-control button.active {
@@ -412,15 +422,30 @@ svg {
     grid-template-columns: repeat(3, 1fr);
   }
 
+  .segmented-control button {
+    padding: 0 6px;
+  }
+
   .search-field {
     width: 100%;
   }
 }
 
+/* ≤400 px: três colunas iguais davam 70 px a cada filtro e «Despesas» mede
+   77 px com a fonte de recurso do CI; as colunas passam a ser do tamanho do
+   conteúdo (215 px no total, dentro dos 220 px disponíveis). */
+@media (max-width: 400px) {
+  .segmented-control {
+    grid-template-columns: repeat(3, auto);
+  }
+}
+
 /* 601–767 px: os três cartões ficam na mesma linha, sem carrossel escondido.
    Decisão declarada: nesta faixa o gap desce para 10 px e o padding para 12 px,
-   porque o cartão a 601 px fica com 155 px e o valor largo («-R$ 987.654,32»,
-   127,3 px a 19,2 px) precisa de caber numa só linha dentro dos 112 px. */
+   e o valor encolhe para 14 px. A 601 px o cartão fica com 156 px, 132 px de
+   conteúdo útil; «-R$ 987.654,32» mede 113,9 px a 14 px e 156,1 px a 19,2 px
+   (medido no Chromium com a fonte de recurso do CI, mais larga que a do
+   desktop), portanto a 19,2 px não cabia e partia em duas linhas. */
 @media (max-width: 767px) and (min-width: 601px) {
   .metric-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -429,6 +454,10 @@ svg {
 
   .metric-card {
     padding: 12px;
+  }
+
+  .metric-card strong {
+    font-size: 14px;
   }
 }
 
