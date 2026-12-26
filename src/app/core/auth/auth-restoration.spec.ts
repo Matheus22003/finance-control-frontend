@@ -8,12 +8,13 @@ import { ApplicationInitStatus, Component, inject, provideAppInitializer } from 
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { lastValueFrom } from 'rxjs';
 import { vi } from 'vitest';
 
 import { anonymousGuard, authGuard } from './auth.guard';
 import { authInterceptor } from './auth.interceptor';
 import { authSessionInterceptor } from './auth-session.interceptor';
-import { AuthService, REFRESH_BOOT_BUDGET_MS, REFRESH_RETRY_DELAYS_MS } from './auth.service';
+import { AuthService, REFRESH_RETRY_DELAYS_MS, REFRESH_TIMEOUT_MS } from './auth.service';
 
 @Component({ template: '<h1>Login</h1>' })
 class LoginStub {}
@@ -102,16 +103,16 @@ describe('session bootstrap refresh resilience (UX-020b)', () => {
     expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
     user: { id: 'qa-user', email: 'qa@example.invalid', displayName: 'QA' },
   });
-  // Planned per-attempt timeouts inside REFRESH_BOOT_BUDGET_MS: each attempt takes an equal share of what is left.
   const [firstDelay, secondDelay] = REFRESH_RETRY_DELAYS_MS;
-  const firstAttempt = Math.floor(REFRESH_BOOT_BUDGET_MS / 3);
-  const secondAttempt = Math.floor((REFRESH_BOOT_BUDGET_MS - firstAttempt - firstDelay) / 2);
-  const thirdAttempt =
-    REFRESH_BOOT_BUDGET_MS - firstAttempt - firstDelay - secondAttempt - secondDelay;
 
   let http: HttpTestingController;
   let status: ApplicationInitStatus;
   let warn: ReturnType<typeof vi.spyOn>;
+  const originalVisibility = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState');
+
+  function setVisibility(state: DocumentVisibilityState): void {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+  }
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -136,7 +137,11 @@ describe('session bootstrap refresh resilience (UX-020b)', () => {
   afterEach(() => {
     try {
       TestBed.inject(AuthService).clearSession();
+      TestBed.resetTestingModule();
     } finally {
+      if (originalVisibility)
+        Object.defineProperty(document, 'visibilityState', originalVisibility);
+      else Reflect.deleteProperty(document, 'visibilityState');
       vi.restoreAllMocks();
       vi.useRealTimers();
     }
@@ -174,17 +179,22 @@ describe('session bootstrap refresh resilience (UX-020b)', () => {
     http.verify();
   });
 
-  it('gives up after two retries and sends a protected route to login', async () => {
+  it('gives up after exactly 3 POST (2 retries, 1.6 s of waits) and sends a protected route to login', async () => {
     const startedAt = Date.now();
     failWithoutResponse(http.expectOne('/api/v1/auth/refresh'));
-    await vi.advanceTimersByTimeAsync(firstDelay);
+    await vi.advanceTimersByTimeAsync(firstDelay - 1);
+    http.expectNone('/api/v1/auth/refresh');
+    await vi.advanceTimersByTimeAsync(1);
     failWithoutResponse(http.expectOne('/api/v1/auth/refresh'));
     await vi.advanceTimersByTimeAsync(secondDelay);
     failWithoutResponse(http.expectOne('/api/v1/auth/refresh'));
     await status.donePromise;
+    const elapsed = Date.now() - startedAt;
+    await vi.advanceTimersByTimeAsync(REFRESH_TIMEOUT_MS);
 
     expect(status.done).toBe(true);
-    expect(Date.now() - startedAt).toBe(firstDelay + secondDelay);
+    expect(elapsed).toBe(firstDelay + secondDelay);
+    expect(firstDelay + secondDelay).toBeLessThanOrEqual(2_000);
     expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
     http.expectNone('/api/v1/auth/refresh');
     const harness = await RouterTestingHarness.create('/finance');
@@ -204,7 +214,7 @@ describe('session bootstrap refresh resilience (UX-020b)', () => {
     http.expectOne('/api/v1/auth/refresh').flush({}, { status: code, statusText });
     await status.donePromise;
     const elapsed = Date.now() - startedAt;
-    await vi.advanceTimersByTimeAsync(REFRESH_BOOT_BUDGET_MS);
+    await vi.advanceTimersByTimeAsync(REFRESH_TIMEOUT_MS);
 
     expect(elapsed).toBe(0);
     expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
@@ -215,36 +225,21 @@ describe('session bootstrap refresh resilience (UX-020b)', () => {
     http.verify();
   });
 
-  it('retries a hanging refresh twice inside the 8 s boot budget, then mounts public routes anonymously', async () => {
-    expect(thirdAttempt).toBeGreaterThan(0);
+  it('does not retry a timeout: one attempt is cancelled at REFRESH_TIMEOUT_MS and public routes mount', async () => {
     const startedAt = Date.now();
-    const first = http.expectOne('/api/v1/auth/refresh');
+    const pending = http.expectOne('/api/v1/auth/refresh');
     expect(status.done).toBe(false);
 
-    await vi.advanceTimersByTimeAsync(firstAttempt);
-    expect(first.cancelled).toBe(true);
-    expect(status.done).toBe(false);
-    http.expectNone('/api/v1/auth/refresh');
-
-    await vi.advanceTimersByTimeAsync(firstDelay);
-    const second = http.expectOne('/api/v1/auth/refresh');
-    await vi.advanceTimersByTimeAsync(secondAttempt);
-    expect(second.cancelled).toBe(true);
-    expect(status.done).toBe(false);
-    http.expectNone('/api/v1/auth/refresh');
-
-    await vi.advanceTimersByTimeAsync(secondDelay);
-    const third = http.expectOne('/api/v1/auth/refresh');
-    await vi.advanceTimersByTimeAsync(thirdAttempt - 1);
-    expect(third.cancelled).toBe(false);
+    await vi.advanceTimersByTimeAsync(REFRESH_TIMEOUT_MS - 1);
+    expect(pending.cancelled).toBe(false);
     expect(status.done).toBe(false);
 
     await vi.advanceTimersByTimeAsync(1);
     await status.donePromise;
 
-    expect(third.cancelled).toBe(true);
+    expect(pending.cancelled).toBe(true);
     expect(status.done).toBe(true);
-    expect(Date.now() - startedAt).toBe(REFRESH_BOOT_BUDGET_MS);
+    expect(Date.now() - startedAt).toBe(REFRESH_TIMEOUT_MS);
     expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(expect.any(String), {
@@ -252,6 +247,7 @@ describe('session bootstrap refresh resilience (UX-020b)', () => {
       message: 'Timeout has occurred',
       status: 0,
     });
+    http.expectNone('/api/v1/auth/refresh');
 
     const harness = await RouterTestingHarness.create('/confirm-email');
     expect(TestBed.inject(Router).url).toBe('/confirm-email');
@@ -259,21 +255,48 @@ describe('session bootstrap refresh resilience (UX-020b)', () => {
     http.verify();
   });
 
-  it('retries a timed-out refresh and restores the session when the retry answers', async () => {
-    const first = http.expectOne('/api/v1/auth/refresh');
-    await vi.advanceTimersByTimeAsync(firstAttempt);
-    expect(first.cancelled).toBe(true);
+  it('does not reschedule when the document is hidden', async () => {
+    setVisibility('hidden');
+    failWithoutResponse(http.expectOne('/api/v1/auth/refresh'));
+    await status.donePromise;
+    const elapsed = Date.now();
+    await vi.advanceTimersByTimeAsync(REFRESH_TIMEOUT_MS);
 
+    expect(status.done).toBe(true);
+    expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
+    http.expectNone('/api/v1/auth/refresh');
+    expect(warn).toHaveBeenCalledTimes(1);
+    http.verify();
+  });
+
+  it('does not reschedule after pagehide', async () => {
+    window.dispatchEvent(new Event('pagehide'));
+    failWithoutResponse(http.expectOne('/api/v1/auth/refresh'));
+    await status.donePromise;
+    await vi.advanceTimersByTimeAsync(REFRESH_TIMEOUT_MS);
+
+    expect(status.done).toBe(true);
+    expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
+    http.expectNone('/api/v1/auth/refresh');
+    expect(warn).toHaveBeenCalledTimes(1);
+    http.verify();
+  });
+
+  it('shares the retry chain between two concurrent callers of refreshAccessToken', async () => {
+    const auth = TestBed.inject(AuthService);
+    const first = lastValueFrom(auth.refreshAccessToken());
+    const second = lastValueFrom(auth.refreshAccessToken());
+    expect(auth.refreshAccessToken()).toBe(auth.refreshAccessToken());
+    expect(status.done).toBe(false);
+
+    failWithoutResponse(http.expectOne('/api/v1/auth/refresh'));
     await vi.advanceTimersByTimeAsync(firstDelay);
     http.expectOne('/api/v1/auth/refresh').flush(sessionPayload());
-    await status.donePromise;
 
-    expect(TestBed.inject(AuthService).isAuthenticated()).toBe(true);
-    expect(warn).toHaveBeenCalledWith(expect.any(String), {
-      name: 'TimeoutError',
-      message: 'Timeout has occurred',
-      status: 0,
-    });
+    expect(await first).toEqual(await second);
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(auth.accessToken()).toBe('restored-access-token');
+    expect(warn).toHaveBeenCalledTimes(1);
     http.verify();
   });
 

@@ -1,8 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import {
   catchError,
-  defer,
   finalize,
   Observable,
   of,
@@ -29,15 +28,19 @@ import {
 
 const LEGACY_SESSION_KEY = 'finance-control.session';
 export const REFRESH_TIMEOUT_MS = 10_000;
-// Boot budget for the whole refresh sequence (attempts and waits included), so a dead path costs seconds, not 3 x timeout.
-export const REFRESH_BOOT_BUDGET_MS = 8_000;
-// Waits before the first and second boot retries, both well inside the BFF refresh reuse grace window.
+// Waits before the first and second boot retries; they add up to 1.6 s, well inside the BFF refresh reuse grace window (10 s).
 export const REFRESH_RETRY_DELAYS_MS = [400, 1_200] as const;
 
 // Only a failure without any HTTP response is retried; an HTTP answer (401, 4xx, 5xx) is the server's verdict.
+// The TimeoutError of the per-attempt timeout is deliberately left out of the retry: it only happens after
+// REFRESH_TIMEOUT_MS (10 s), and a retry that late would present the already rotated-out predecessor outside the
+// BFF grace window (10 s), turning a recoverable case into a 401 with the family revoked.
 function isRefreshWithoutHttpResponse(error: unknown): boolean {
-  if (error instanceof TimeoutError) return true;
   return error instanceof HttpErrorResponse && error.status === 0;
+}
+
+function isRefreshTimeout(error: unknown): boolean {
+  return error instanceof TimeoutError;
 }
 
 // Single diagnostic line: error name/message and status 0 only, never tokens, cookies, e-mails or URLs.
@@ -54,6 +57,7 @@ export class AuthService {
   private readonly sessionState = signal<LoginResponse | null>(null);
   private refreshRequest?: Observable<LoginResponse>;
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly pageLeft = { value: false };
 
   readonly session = this.sessionState.asReadonly();
   readonly isAuthenticated = computed(() => this.sessionState() !== null);
@@ -63,43 +67,22 @@ export class AuthService {
   constructor() {
     window.localStorage?.removeItem(LEGACY_SESSION_KEY);
     window.sessionStorage?.removeItem(LEGACY_SESSION_KEY);
+    const onPageHide = (): void => {
+      this.pageLeft.value = true;
+    };
+    window.addEventListener('pagehide', onPageHide);
+    inject(DestroyRef).onDestroy(() => window.removeEventListener('pagehide', onPageHide));
   }
 
-  initialize(timeoutMs = REFRESH_TIMEOUT_MS): Promise<void> {
+  // A hidden document or one that fired pagehide must not schedule another refresh: nobody is waiting for it anymore.
+  private canRescheduleRefresh(): boolean {
+    return !this.pageLeft.value && document.visibilityState === 'visible';
+  }
+
+  initialize(): Promise<void> {
     return new Promise((resolve) => {
-      const deadline = Date.now() + REFRESH_BOOT_BUDGET_MS;
-      let attempt = 0;
-      let warned = false;
-      defer(() => {
-        // Each attempt gets an equal share of what is left of the boot budget, capped by the caller's timeout.
-        const attemptsLeft = REFRESH_RETRY_DELAYS_MS.length + 1 - attempt++;
-        const attemptTimeoutMs = Math.min(
-          timeoutMs,
-          Math.max(1, Math.floor((deadline - Date.now()) / attemptsLeft)),
-        );
-        return this.refreshAccessToken(attemptTimeoutMs);
-      })
-        .pipe(
-          tap({
-            error: (error: unknown) => {
-              if (!warned && isRefreshWithoutHttpResponse(error)) {
-                warned = true;
-                warnRefreshWithoutHttpResponse(error);
-              }
-            },
-          }),
-          retry({
-            count: REFRESH_RETRY_DELAYS_MS.length,
-            delay: (error: unknown, retryCount: number) => {
-              const waitMs = REFRESH_RETRY_DELAYS_MS[retryCount - 1];
-              if (!isRefreshWithoutHttpResponse(error) || Date.now() + waitMs >= deadline) {
-                return throwError(() => error);
-              }
-              return timer(waitMs);
-            },
-          }),
-          catchError(() => of(null)),
-        )
+      this.refreshAccessToken()
+        .pipe(catchError(() => of(null)))
         .subscribe({ complete: resolve });
     });
   }
@@ -144,8 +127,30 @@ export class AuthService {
 
   refreshAccessToken(timeoutMs = REFRESH_TIMEOUT_MS): Observable<LoginResponse> {
     if (!this.refreshRequest) {
+      let warned = false;
       this.refreshRequest = this.http.post<LoginResponse>('/api/v1/auth/refresh', {}).pipe(
+        // timeout per attempt (inner) and retry around it (outer), so each attempt has its own deadline.
         timeout({ first: timeoutMs }),
+        // One diagnostic line per refresh sequence (the closure is per shared chain), on the first attempt
+        // that fails without an HTTP response. Never tokens, cookies, e-mails or URLs.
+        tap({
+          error: (error: unknown) => {
+            if (!warned && (isRefreshWithoutHttpResponse(error) || isRefreshTimeout(error))) {
+              warned = true;
+              warnRefreshWithoutHttpResponse(error);
+            }
+          },
+        }),
+        retry({
+          count: REFRESH_RETRY_DELAYS_MS.length,
+          delay: (error: unknown, retryCount: number) => {
+            if (!isRefreshWithoutHttpResponse(error) || !this.canRescheduleRefresh()) {
+              return throwError(() => error);
+            }
+            return timer(REFRESH_RETRY_DELAYS_MS[retryCount - 1]);
+          },
+        }),
+        // After the retry loop: setSession runs once, for the successful response only.
         tap((session) => this.setSession(session)),
         finalize(() => (this.refreshRequest = undefined)),
         shareReplay({ bufferSize: 1, refCount: false }),
