@@ -2,7 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": {
-      "fix/web-session-cookie-lock-20261214": false
+      "fix/web-session-cookie-lock-20261214": false,
+      "fix/web-ux-020-016": false
     }
   },
   "framework": "angular",
