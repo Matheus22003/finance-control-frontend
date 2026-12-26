@@ -120,3 +120,81 @@ test.describe('Session restoration across tabs', () => {
     }
   });
 });
+
+// UX-020b: a refresh that fails without any HTTP response (status 0) is retried before giving up.
+test.describe('Bootstrap refresh resilience without HTTP response', () => {
+  const sessionFixture = {
+    accessToken: 'fixture-access',
+    tokenType: 'Bearer',
+    expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+    user: { id: 'qa-fixture', email: 'qa@example.invalid', displayName: 'QA' },
+  };
+
+  // First refresh aborted in flight (no HTTP response); any later refresh answers with a session.
+  test('retries a refresh aborted without response and keeps the requested route', async ({
+    page,
+  }) => {
+    let calls = 0;
+    const warnings: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'warning') warnings.push(message.text());
+    });
+    await page.route('**/api/**', async (route) => {
+      if (new URL(route.request().url()).pathname !== '/api/v1/auth/refresh') {
+        await route.fulfill({ status: 404, json: {} });
+        return;
+      }
+      calls++;
+      if (calls === 1) {
+        await route.abort('failed');
+        return;
+      }
+      await route.fulfill({ status: 200, json: sessionFixture });
+    });
+
+    await page.goto('/finance', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/\/finance$/);
+    await expect(page.locator('app-finance-page')).toBeVisible();
+    expect(calls).toBe(2);
+    expect(warnings.some((text) => text.includes('refresh de arranque sem resposta HTTP'))).toBe(
+      true,
+    );
+    expect(warnings.join('\n')).not.toContain(sessionFixture.accessToken);
+  });
+
+  // Every refresh aborted: two retries (400 ms and 1,2 s apart), then login.
+  test('gives up after two retries when every refresh fails without response', async ({ page }) => {
+    let calls = 0;
+    await page.route('**/api/**', async (route) => {
+      if (new URL(route.request().url()).pathname !== '/api/v1/auth/refresh') {
+        await route.fulfill({ status: 404, json: {} });
+        return;
+      }
+      calls++;
+      await route.abort('failed');
+    });
+
+    await page.goto('/finance', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.locator('app-login-page')).toBeVisible();
+    expect(calls).toBe(3);
+  });
+
+  // A real HTTP answer is the server's verdict: one request only, straight to login.
+  test('does not retry when the refresh receives an HTTP 401', async ({ page }) => {
+    let calls = 0;
+    await page.route('**/api/**', async (route) => {
+      if (new URL(route.request().url()).pathname !== '/api/v1/auth/refresh') {
+        await route.fulfill({ status: 404, json: {} });
+        return;
+      }
+      calls++;
+      await route.fulfill({ status: 401, json: {} });
+    });
+
+    await page.goto('/finance', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.locator('app-login-page')).toBeVisible();
+    expect(calls).toBe(1);
+  });
+});
