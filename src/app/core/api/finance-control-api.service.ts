@@ -261,8 +261,13 @@ export class FinanceControlApiService {
     });
   }
 
-  createIncome(request: IncomeRequest): Observable<IncomeResponse> {
-    return this.http.post<IncomeResponse>('/api/v1/finance/incomes', request);
+  /** `idempotencyKey` é a `Idempotency-Key` do BFF: o mesmo par chave+corpo devolve o lançamento original. */
+  createIncome(request: IncomeRequest, idempotencyKey?: string): Observable<IncomeResponse> {
+    return this.http.post<IncomeResponse>(
+      '/api/v1/finance/incomes',
+      request,
+      idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {},
+    );
   }
 
   updateIncome(id: string, request: IncomeRequest): Observable<IncomeResponse> {
@@ -343,8 +348,13 @@ export class FinanceControlApiService {
     });
   }
 
-  createExpense(request: ExpenseRequest): Observable<ExpenseResponse> {
-    return this.http.post<ExpenseResponse>('/api/v1/finance/expenses', request);
+  /** `idempotencyKey` é a `Idempotency-Key` do BFF: o mesmo par chave+corpo devolve a despesa original. */
+  createExpense(request: ExpenseRequest, idempotencyKey?: string): Observable<ExpenseResponse> {
+    return this.http.post<ExpenseResponse>(
+      '/api/v1/finance/expenses',
+      request,
+      idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {},
+    );
   }
 
   updateExpense(id: string, request: ExpenseRequest): Observable<ExpenseResponse> {
@@ -654,7 +664,8 @@ export class FinanceControlApiService {
       }));
   }
 
-  private buildRecentTransactions(
+  /** Público para a abertura offline do painel compor o resumo a partir da cópia (item 14, B1-a). */
+  buildRecentTransactions(
     incomes: IncomeResponse[],
     expenses: ExpenseResponse[],
   ): RecentTransaction[] {
@@ -684,7 +695,8 @@ export class FinanceControlApiService {
       .slice(0, 6);
   }
 
-  private buildCategoryTotals(
+  /** Público para a abertura offline do painel compor o resumo a partir da cópia (item 14, B1-a). */
+  buildCategoryTotals(
     expenses: ExpenseResponse[],
     categories: FinanceCategoryResponse[],
   ): CategoryTotal[] {

@@ -223,6 +223,25 @@
   margin-left: var(--sidebar-width);
 }
 
+.offline-banner {
+  display: flex;
+  padding: 10px 14px;
+  margin: 16px 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  align-items: baseline;
+  gap: 8px;
+  background: var(--background-elevated);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.offline-banner strong {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
 .desktop-toolbar {
   display: flex;
   height: 82px;

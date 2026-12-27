@@ -1,4 +1,10 @@
 import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
+import { throwError } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
+import { memoryStorageProvider } from '../../core/offline/memory-storage';
+import { OfflineAccessService } from '../../core/offline/offline-access.service';
+import { OfflineQueueService } from '../../core/offline/offline-queue.service';
 import { provideRouter } from '@angular/router';
 import { NEVER, of } from 'rxjs';
 import { vi } from 'vitest';
@@ -178,6 +184,8 @@ describe('FinancePage', () => {
         provideRouter([]),
         { provide: FinanceControlApiService, useValue: api },
         { provide: NotificationCenterService, useValue: { changes$: NEVER } },
+        { provide: AuthService, useValue: { session: () => ({ user: { id: 'user-id' } }) } },
+        memoryStorageProvider().provider,
       ],
     }).compileComponents();
   });
@@ -596,5 +604,76 @@ describe('FinancePage', () => {
     expect(element.querySelector('.income-allocation-modal')?.textContent).toContain(
       'Reserva do mês',
     );
+  });
+
+  describe('item 14 — criar lançamento com a opção de abrir sem rede ligada', () => {
+    function fillAndSubmit(amount: string): HTMLElement {
+      const offline = TestBed.inject(OfflineAccessService);
+      offline.bindAccount('user-id');
+      offline.setEnabled(true);
+
+      const fixture = TestBed.createComponent(FinancePage);
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+      element.querySelector<HTMLButtonElement>('.page-header .primary-button')?.click();
+      fixture.detectChanges();
+
+      const description = element.querySelector<HTMLInputElement>('#transaction-description');
+      const amountInput = element.querySelector<HTMLInputElement>('#transaction-amount');
+      if (!description || !amountInput) throw new Error('Transaction fields were not rendered.');
+      description.value = 'Mercado';
+      description.dispatchEvent(new Event('input'));
+      amountInput.value = amount;
+      amountInput.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      element.querySelector<HTMLButtonElement>('.transaction-modal button[type="submit"]')?.click();
+      fixture.detectChanges();
+      return element;
+    }
+
+    it('sem rede: guarda na fila com a mesma chave que usaria no primeiro envio', () => {
+      api.createExpense.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+      const element = fillAndSubmit('42.50');
+
+      const pending = TestBed.inject(OfflineQueueService).read('user-id');
+      expect(pending).toHaveLength(1);
+      expect(pending[0].url).toBe('/api/v1/finance/expenses');
+      expect((api.createExpense.mock.calls[0] as unknown[])[1]).toBe(pending[0].id);
+      expect(element.textContent).toContain('Sem internet');
+    });
+
+    it('resposta do servidor (400): não vai para a fila e mostra o erro', () => {
+      api.createExpense.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 400, error: {} })),
+      );
+      const element = fillAndSubmit('42.50');
+
+      expect(TestBed.inject(OfflineQueueService).read('user-id')).toHaveLength(0);
+      expect(element.textContent).toContain('Revise os dados informados');
+    });
+
+    it('opção desligada (padrão): sem rede não guarda nada na fila e mostra o erro de ligação', () => {
+      api.createExpense.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+
+      const fixture = TestBed.createComponent(FinancePage);
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+      element.querySelector<HTMLButtonElement>('.page-header .primary-button')?.click();
+      fixture.detectChanges();
+      const description = element.querySelector<HTMLInputElement>('#transaction-description')!;
+      const amountInput = element.querySelector<HTMLInputElement>('#transaction-amount')!;
+      description.value = 'Mercado';
+      description.dispatchEvent(new Event('input'));
+      amountInput.value = '42.50';
+      amountInput.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      element.querySelector<HTMLButtonElement>('.transaction-modal button[type="submit"]')?.click();
+      fixture.detectChanges();
+
+      expect(TestBed.inject(OfflineQueueService).read('user-id')).toHaveLength(0);
+      // Sem a opção, a criação segue o caminho de hoje: sem cabeçalho de idempotência.
+      expect((api.createExpense.mock.calls[0] as unknown[])[1]).toBeUndefined();
+      expect(element.textContent).toContain('Sem conexão com o servidor');
+    });
   });
 });

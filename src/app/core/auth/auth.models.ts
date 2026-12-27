@@ -41,6 +41,8 @@ export interface LoginResponse {
   tokenType: string;
   expiresAt: string;
   user: AuthUser;
+  /** Só no arranque sem rede autorizado: sessão local, sem token, que não pode escrever. */
+  offline?: boolean;
 }
 
 export interface DeviceSession {

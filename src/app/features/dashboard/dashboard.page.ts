@@ -24,15 +24,22 @@ import {
   AiAnalysisResponse,
   BudgetCategoryResponse,
   CashFlowProjectionMonthResponse,
+  DashboardResponse,
   DebtResponse,
+  ExpenseResponse,
   FinanceCategory,
+  FinanceCategoryResponse,
   FinanceTrendMonth,
   FinancialGoalResponse,
+  IncomeResponse,
   PaymentResponse,
   SettlementTransferResponse,
+  UserProfileResponse,
 } from '../../core/api/api.models';
+import { AuthService } from '../../core/auth/auth.service';
 import { DebtNotificationsService } from '../../core/debts/debt-notifications.service';
 import { NotificationCenterService } from '../../core/notifications/notification-center.service';
+import { OfflineAccessService } from '../../core/offline/offline-access.service';
 
 const CATEGORY_ICONS: Record<FinanceCategory, string> = {
   FOOD: 'FO',
@@ -75,6 +82,8 @@ export class DashboardPage {
   private readonly api = inject(FinanceControlApiService);
   private readonly debtNotifications = inject(DebtNotificationsService);
   private readonly notificationCenter = inject(NotificationCenterService);
+  private readonly auth = inject(AuthService);
+  private readonly offline = inject(OfflineAccessService);
   private dashboardRequest?: Subscription;
 
   protected readonly data = signal<DashboardViewData | null>(null);
@@ -91,7 +100,7 @@ export class DashboardPage {
   protected readonly aiConversation = signal<AiChatMessage[]>([]);
   protected readonly isAskingAi = signal(false);
   protected readonly aiQuestionError = signal<string | null>(null);
-  protected readonly selectedMonth = signal(this.currentMonth());
+  protected readonly selectedMonth = signal(this.offlineMonthOrToday());
   protected readonly monthPickerOpen = signal(false);
   protected readonly displayedYear = signal(Number(this.selectedMonth().slice(0, 4)));
   protected readonly monthChoices = MONTH_CHOICES;
@@ -140,6 +149,24 @@ export class DashboardPage {
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
+    const offlineUserId = this.auth.isOffline?.() ? this.auth.session()?.user.id : null;
+    if (offlineUserId) {
+      // Numa sessão offline o `getDashboard` é um forkJoin de nove pedidos: uma chave que falte
+      // derruba a tela inteira e mostrava o aviso do BFF (B1-a). Aqui monta-se o resumo com as
+      // leituras que a cópia tem, e cada uma que falte fica só a sua parte por mostrar.
+      const data = this.offlineDashboard(referenceMonth, offlineUserId);
+      this.isLoading.set(false);
+      if (data) {
+        this.data.set(data);
+        this.debtNotifications.setCount(
+          data.pendingConfirmations.length + data.pendingSettlementConfirmations.length,
+        );
+      } else {
+        this.handleError(new HttpErrorResponse({ status: 0 }));
+      }
+      return;
+    }
+
     this.dashboardRequest = this.api
       .getDashboard(referenceMonth)
       .pipe(
@@ -155,6 +182,57 @@ export class DashboardPage {
         },
         error: (error: unknown) => this.handleError(error),
       });
+  }
+
+  /**
+   * Resumo a partir da cópia local: cada leitura vem do cache e, quando falta, usa um valor vazio
+   * em vez de arrastar o `forkJoin` (B1-a). `null` só quando não há resumo nenhum para mostrar.
+   */
+  private offlineDashboard(month: string, userId: string): DashboardViewData | null {
+    const read = (key: string): unknown => this.offline.recall(userId, key)?.value ?? null;
+    const [year, monthNumber] = month.split('-').map(Number);
+    const lastDay = new Date(year, monthNumber, 0).getDate();
+    const range = `from=${month}-01&to=${month}-${String(lastDay).padStart(2, '0')}`;
+    const summary = read('/api/v1/dashboard') as DashboardResponse | null;
+    if (!summary) return null;
+
+    const incomes = (read(`/api/v1/finance/incomes?${range}`) as IncomeResponse[] | null) ?? [];
+    const expenses = (read(`/api/v1/finance/expenses?${range}`) as ExpenseResponse[] | null) ?? [];
+    const categories =
+      (read('/api/v1/finance/categories') as FinanceCategoryResponse[] | null) ?? [];
+    const debts = (read('/api/v1/debts') as DebtResponse[] | null) ?? [];
+    const pendingConfirmations =
+      (read('/api/v1/debts/payments/pending-confirmation') as PaymentResponse[] | null) ?? [];
+    const pendingSettlementConfirmations =
+      (read('/api/v1/debts/settlements/simplified/transfers/pending-confirmation') as
+        | SettlementTransferResponse[]
+        | null) ?? [];
+    const settlements = (read('/api/v1/debts/settlements/simplified') as
+      | DashboardViewData['settlements']
+      | null) ?? {
+      totalOpenAmount: 0,
+      originalTransferCount: 0,
+      simplifiedTransferCount: 0,
+      transfers: [],
+    };
+    const currentUser = read('/api/v1/users/me') as UserProfileResponse | null;
+
+    return {
+      summary,
+      currentUser: currentUser
+        ? { id: currentUser.id, displayName: currentUser.displayName, email: currentUser.email }
+        : {
+            id: userId,
+            displayName: this.auth.session()?.user.displayName ?? '',
+            email: this.auth.session()?.user.email ?? '',
+          },
+      recentTransactions: this.api.buildRecentTransactions(incomes, expenses),
+      categoryTotals: this.api.buildCategoryTotals(expenses, categories),
+      debts,
+      pendingConfirmations,
+      pendingSettlementConfirmations,
+      settlements,
+    };
   }
 
   protected toggleMonthPicker(): void {
@@ -274,6 +352,17 @@ export class DashboardPage {
   private currentMonth(): string {
     const now = new Date();
     return this.monthValue(now.getFullYear(), now.getMonth() + 1);
+  }
+
+  /**
+   * Numa sessão offline abre no mês que a cópia tem, não no de hoje (B1-b): quem ligou a opção a
+   * 31 de Dezembro e abriu a 1 de Janeiro sem rede pediria um mês que nunca foi guardado e cairia
+   * no aviso do BFF. O selo do shell diz de quando são os dados.
+   */
+  private offlineMonthOrToday(): string {
+    if (!this.auth.isOffline?.()) return this.currentMonth();
+    const userId = this.auth.session()?.user.id;
+    return (userId ? this.offline.cachedMonth(userId) : null) ?? this.currentMonth();
   }
 
   private monthValue(year: number, month: number): string {

@@ -23,6 +23,11 @@ import {
 import { FinanceControlApiService } from '../../core/api/finance-control-api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { WebPushNotificationService } from '../../core/notifications/web-push-notification.service';
+import { OfflineAccessService } from '../../core/offline/offline-access.service';
+import {
+  OfflineWarmupResult,
+  OfflineWarmupService,
+} from '../../core/offline/offline-warmup.service';
 
 @Component({
   selector: 'app-account-page',
@@ -38,6 +43,8 @@ export class AccountPage {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   protected readonly webPush = inject(WebPushNotificationService);
+  private readonly offlineAccess = inject(OfflineAccessService);
+  private readonly offlineWarmup = inject(OfflineWarmupService);
   protected readonly profileState = inject(UserProfileStateService);
   protected readonly profile = this.profileState.profile;
   protected readonly avatarUrl = this.profileState.avatarObjectUrl;
@@ -45,6 +52,9 @@ export class AccountPage {
   protected readonly isSavingProfile = signal(false);
   protected readonly isSavingPreferences = signal(false);
   protected readonly isSavingNotificationPreferences = signal(false);
+  protected readonly offlineEnabled = this.offlineAccess.enabled;
+  protected readonly offlineMessage = signal<string | null>(null);
+  protected readonly offlineWarming = signal(false);
   protected readonly isUploadingAvatar = signal(false);
   protected readonly isRequestingEmail = signal(false);
   protected readonly isExporting = signal(false);
@@ -186,6 +196,73 @@ export class AccountPage {
 
   protected removePushDevice(device: PushSubscriptionResponse): void {
     this.webPush.removeDevice(device);
+  }
+
+  /** Liga ou desliga a abertura sem rede para esta conta neste navegador (item 14). */
+  protected toggleOfflineOpen(event: Event): void {
+    const enabled = (event.target as HTMLInputElement).checked;
+    this.offlineMessage.set(null);
+    this.offlineWarming.set(false);
+    const session = this.auth.session();
+
+    if (!enabled) {
+      this.offlineAccess.setEnabled(false);
+      this.offlineMessage.set(
+        'A opção está desligada e os dados salvos neste navegador foram apagados. Lançamentos ainda não enviados continuam na fila.',
+      );
+      return;
+    }
+
+    // Ligar só vale depois de haver cópia: a promessa é «o app mostra os dados salvos», e guardar a
+    // preferência sem dados deixava o arranque offline a falhar no painel (B1). A releitura corre
+    // com a opção já ligada, para o interceptor de cache guardar cada resposta que chegar.
+    this.offlineAccess.setEnabled(true);
+    if (session) {
+      this.offlineAccess.saveLocalIdentity(
+        session.user.id,
+        session.user.displayName,
+        session.user.email,
+      );
+    }
+    this.offlineWarming.set(true);
+    this.offlineWarmup
+      .prime()
+      .pipe(finalize(() => this.offlineWarming.set(false)))
+      .subscribe({
+        next: (read) => this.confirmOfflineOpen(session?.user.id, read),
+        error: () => this.confirmOfflineOpen(session?.user.id, null),
+      });
+  }
+
+  /**
+   * Decide a promessa depois da releitura. A opção só fica ligada quando **todas** as chaves de que
+   * o painel depende estão guardadas (B1-a): o painel é um `forkJoin` de nove pedidos e uma cópia
+   * parcial abria no aviso do BFF. Cópia parcial ou vazia → volta a desligada, e a mensagem diz o
+   * que faltou.
+   */
+  private confirmOfflineOpen(userId: string | undefined, read: OfflineWarmupResult | null): void {
+    const readiness = userId ? this.offlineWarmup.dashboardReadiness(userId) : null;
+    if (!userId || !readiness?.complete) {
+      this.offlineAccess.setEnabled(false);
+      const saved = readiness && readiness.ready > 0;
+      this.offlineMessage.set(
+        saved
+          ? `A opção ficou desligada: guardámos ${readiness.ready} de ${readiness.total} partes do resumo e falta${readiness.missing.length === 1 ? '' : 'm'} ${readiness.missing.length} para o painel abrir sem internet. Confirme a conexão e tente de novo.`
+          : 'Nenhum dado foi guardado neste navegador, por isso a opção ficou desligada. Confirme a conexão com o servidor e tente de novo.',
+      );
+      return;
+    }
+    const parts = read
+      ? [
+          read.incomes === 1 ? '1 receita' : `${read.incomes} receitas`,
+          read.expenses === 1 ? '1 despesa' : `${read.expenses} despesas`,
+        ]
+      : null;
+    this.offlineMessage.set(
+      parts
+        ? `A opção está ligada. Guardámos neste navegador ${read?.summary ? 'o resumo, ' : ''}${parts.join(' e ')}${read?.categories ? ' e as categorias' : ''}. Na próxima vez que abrir sem internet, o app mostra estes dados com a data da última sincronização.`
+        : 'A opção está ligada e o resumo do painel está guardado neste navegador. Na próxima vez que abrir sem internet, o app mostra estes dados com a data da última sincronização.',
+    );
   }
 
   protected selectAvatar(event: Event): void {

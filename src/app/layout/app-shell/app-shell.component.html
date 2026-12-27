@@ -192,6 +192,20 @@
         </button>
       </span>
     </div>
+    @if (staleSince(); as since) {
+      <p class="offline-banner" role="status">
+        <strong>Dados salvos neste navegador.</strong>
+        Mostrando a última sincronização de {{ since | date: 'dd/MM/yyyy HH:mm' }}, sem conexão com
+        o servidor.
+        @if (pendingWrites() > 0) {
+          {{
+            pendingWrites() === 1
+              ? '1 lançamento espera a rede voltar.'
+              : pendingWrites() + ' lançamentos esperam a rede voltar.'
+          }}
+        }
+      </p>
+    }
     <router-outlet />
   </main>
 

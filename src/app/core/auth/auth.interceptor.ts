@@ -32,6 +32,14 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
         return throwError(() => error);
       }
 
+      // Numa sessão de arranque sem rede não há refresh para tentar: um 401 do servidor
+      // fecha a sessão em vez de a prolongar (C3).
+      if (auth.isOffline()) {
+        auth.clearSession();
+        void router.navigate(['/login']);
+        return throwError(() => error);
+      }
+
       return auth.refreshAccessToken().pipe(
         switchMap((session) => next(request.clone({
           setHeaders: { Authorization: `Bearer ${session.accessToken}` },

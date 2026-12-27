@@ -728,4 +728,37 @@ describe('FinanceControlApiService', () => {
 
     expect(completed).toBe(true);
   });
+
+  it('item 14 — a Idempotency-Key só segue quando é dada, e igual nas duas criações', () => {
+    const incomeRequest = {
+      description: 'Freela',
+      amount: 300,
+      transactionDate: '2026-12-27',
+    };
+    const expenseRequest = {
+      description: 'Mercado offline',
+      amount: 42.5,
+      transactionDate: '2026-12-27',
+      category: 'OTHER' as const,
+    };
+
+    // Sem chave (caminho de hoje): nenhum cabeçalho novo.
+    service.createIncome(incomeRequest).subscribe();
+    const plain = httpTesting.expectOne('/api/v1/finance/incomes');
+    expect(plain.request.headers.has('Idempotency-Key')).toBe(false);
+    plain.flush({ id: 'income-id', ...incomeRequest, createdAt: '', updatedAt: '' });
+
+    // Com chave: a mesma chave que a fila guardou, para o reenvio não duplicar (C4).
+    service.createIncome(incomeRequest, 'chave-14').subscribe();
+    const keyedIncome = httpTesting.expectOne('/api/v1/finance/incomes');
+    expect(keyedIncome.request.headers.get('Idempotency-Key')).toBe('chave-14');
+    expect(keyedIncome.request.body).toEqual(incomeRequest);
+    keyedIncome.flush({ id: 'income-id', ...incomeRequest, createdAt: '', updatedAt: '' });
+
+    service.createExpense(expenseRequest, 'chave-14-b').subscribe();
+    const keyedExpense = httpTesting.expectOne('/api/v1/finance/expenses');
+    expect(keyedExpense.request.headers.get('Idempotency-Key')).toBe('chave-14-b');
+    expect(keyedExpense.request.body).toEqual(expenseRequest);
+    keyedExpense.flush({ id: 'expense-id', ...expenseRequest, createdAt: '', updatedAt: '' });
+  });
 });
