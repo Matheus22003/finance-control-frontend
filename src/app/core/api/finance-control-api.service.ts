@@ -585,8 +585,9 @@ export class FinanceControlApiService {
     return this.http.get<FriendshipResponse[]>('/api/v1/friends/requests/outgoing');
   }
 
-  sendFriendRequest(email: string): Observable<FriendshipResponse> {
-    return this.http.post<FriendshipResponse>('/api/v1/friends/requests', { email });
+  /** P6: o BFF responde 202 sem corpo, igual para qualquer destinatário; a resposta não traz dados do alvo. */
+  sendFriendRequest(email: string): Observable<void> {
+    return this.http.post<void>('/api/v1/friends/requests', { email });
   }
 
   acceptFriendRequest(requestId: string): Observable<FriendshipResponse> {

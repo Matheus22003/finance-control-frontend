@@ -94,7 +94,10 @@ export class SocialPage {
       .subscribe({
         next: () => {
           this.friendForm.reset({ email: '' });
-          this.successMessage.set('Convite enviado com segurança.');
+          // O BFF responde 202 sem corpo e não confirma se o convite foi criado (P6): a mensagem só confirma o recebimento do pedido.
+          this.successMessage.set(
+            'Pedido recebido. Se o e-mail for de uma conta, o convite chega para a pessoa aceitar.',
+          );
           this.loadSocial();
         },
         error: (error: unknown) => this.errorMessage.set(this.readError(error)),
