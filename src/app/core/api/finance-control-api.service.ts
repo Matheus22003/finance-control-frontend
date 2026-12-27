@@ -664,7 +664,8 @@ export class FinanceControlApiService {
       }));
   }
 
-  private buildRecentTransactions(
+  /** Público para a abertura offline do painel compor o resumo a partir da cópia (item 14, B1-a). */
+  buildRecentTransactions(
     incomes: IncomeResponse[],
     expenses: ExpenseResponse[],
   ): RecentTransaction[] {
@@ -694,7 +695,8 @@ export class FinanceControlApiService {
       .slice(0, 6);
   }
 
-  private buildCategoryTotals(
+  /** Público para a abertura offline do painel compor o resumo a partir da cópia (item 14, B1-a). */
+  buildCategoryTotals(
     expenses: ExpenseResponse[],
     categories: FinanceCategoryResponse[],
   ): CategoryTotal[] {

@@ -97,6 +97,36 @@ export class OfflineAccessService {
   }
 
   /**
+   * As chaves de que esta leitura depende estão **todas** guardadas? (item 14, B1-a)
+   *
+   * `hasLocalData` responde «existe alguma chave»; o painel precisa da pergunta contrária: um
+   * `forkJoin` de nove pedidos falha inteiro se faltar um, e uma cópia parcial abria no aviso do
+   * BFF em vez dos dados. Aqui a resposta é sobre as chaves concretas, com o mês já incluído.
+   */
+  hasCachedKeys(userId: string, keys: readonly string[]): boolean {
+    if (!this.readPreference(userId) || this.accountState() !== userId) return false;
+    const snapshot = this.readSnapshot(userId);
+    return snapshot !== null && keys.every((key) => key in snapshot.values);
+  }
+
+  /**
+   * Mês a que a cópia desta conta diz respeito: o mais recente entre os `YYYY-MM` presentes nas
+   * chaves guardadas. Serve para abrir sem rede no mês que existe quando a data já mudou (B1-b) —
+   * em vez de pedir o mês de hoje, que nunca foi guardado, e cair no aviso do BFF.
+   */
+  cachedMonth(userId: string): string | null {
+    if (!this.readPreference(userId) || this.accountState() !== userId) return null;
+    const snapshot = this.readSnapshot(userId);
+    if (!snapshot) return null;
+    const months = new Set<string>();
+    for (const key of Object.keys(snapshot.values)) {
+      const match = key.match(/\b(\d{4}-\d{2})\b/);
+      if (match) months.add(match[1]);
+    }
+    return months.size ? [...months].sort().at(-1) ?? null : null;
+  }
+
+  /**
    * Regista quem foi a última conta autenticada neste navegador, mesmo que a opção esteja
    * desligada para ela. O arranque offline só abre a cópia da **última** conta autenticada: se
    * outra conta entrou depois (num computador partilhado), a cópia anterior deixa de abrir sozinha

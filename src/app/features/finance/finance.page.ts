@@ -75,7 +75,7 @@ export class FinancePage implements OnDestroy {
   protected readonly goals = signal<FinancialGoalResponse[]>([]);
   protected readonly cashFlowProjection = signal<CashFlowProjectionResponse | null>(null);
   protected readonly categories = signal<FinanceCategoryResponse[]>([]);
-  protected readonly selectedMonth = signal(this.currentMonth());
+  protected readonly selectedMonth = signal(this.offlineMonthOrToday());
   protected readonly selectedCategory = signal<CategoryFilter>('ALL');
   protected readonly filter = signal<TransactionFilter>('all');
   protected readonly search = signal('');
@@ -1073,6 +1073,16 @@ export class FinancePage implements OnDestroy {
 
   private currentMonth(): string {
     return this.today().slice(0, 7);
+  }
+
+  /**
+   * Numa sessão offline abre no mês que a cópia tem (B1-b): o de hoje pode não ter sido guardado,
+   * e o forkJoin desta tela falharia inteiro por causa disso.
+   */
+  private offlineMonthOrToday(): string {
+    if (!this.auth.isOffline?.()) return this.currentMonth();
+    const userId = this.auth.session()?.user.id;
+    return (userId ? this.offline.cachedMonth(userId) : null) ?? this.currentMonth();
   }
 
   private futureDate(months: number): string {

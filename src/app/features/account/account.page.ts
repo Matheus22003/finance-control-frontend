@@ -24,7 +24,10 @@ import { FinanceControlApiService } from '../../core/api/finance-control-api.ser
 import { AuthService } from '../../core/auth/auth.service';
 import { WebPushNotificationService } from '../../core/notifications/web-push-notification.service';
 import { OfflineAccessService } from '../../core/offline/offline-access.service';
-import { OfflineWarmupService } from '../../core/offline/offline-warmup.service';
+import {
+  OfflineWarmupResult,
+  OfflineWarmupService,
+} from '../../core/offline/offline-warmup.service';
 
 @Component({
   selector: 'app-account-page',
@@ -226,40 +229,40 @@ export class AccountPage {
       .prime()
       .pipe(finalize(() => this.offlineWarming.set(false)))
       .subscribe({
-        next: (read) => {
-          const userId = session?.user.id;
-          const copied = userId ? this.offlineAccess.hasLocalData(userId) : false;
-          if (!copied) {
-            // Sem cópia nenhuma a opção não tem o que prometer: volta a desligada e diz porquê,
-            // em vez de ficar ligada a falhar no próximo arranque sem rede (B1).
-            this.offlineAccess.setEnabled(false);
-            this.offlineMessage.set(
-              'Nenhum dado foi guardado neste navegador, por isso a opção ficou desligada. Confirme a conexão com o servidor e tente de novo.',
-            );
-            return;
-          }
-          const parts = [
-            read.incomes === 1 ? '1 receita' : `${read.incomes} receitas`,
-            read.expenses === 1 ? '1 despesa' : `${read.expenses} despesas`,
-          ];
-          this.offlineMessage.set(
-            `A opção está ligada. Guardámos neste navegador ${read.summary ? 'o resumo, ' : ''}${parts.join(' e ')}${read.categories ? ' e as categorias' : ''}. Na próxima vez que abrir sem internet, o app mostra estes dados com a data da última sincronização.`,
-          );
-        },
-        error: () => {
-          const userId = session?.user.id;
-          if (!(userId && this.offlineAccess.hasLocalData(userId))) {
-            this.offlineAccess.setEnabled(false);
-            this.offlineMessage.set(
-              'Nenhum dado foi guardado neste navegador, por isso a opção ficou desligada. Confirme a conexão com o servidor e tente de novo.',
-            );
-            return;
-          }
-          this.offlineMessage.set(
-            'A opção está ligada e os dados já guardados neste navegador continuam disponíveis sem internet. Não foi possível atualizar a cópia agora.',
-          );
-        },
+        next: (read) => this.confirmOfflineOpen(session?.user.id, read),
+        error: () => this.confirmOfflineOpen(session?.user.id, null),
       });
+  }
+
+  /**
+   * Decide a promessa depois da releitura. A opção só fica ligada quando **todas** as chaves de que
+   * o painel depende estão guardadas (B1-a): o painel é um `forkJoin` de nove pedidos e uma cópia
+   * parcial abria no aviso do BFF. Cópia parcial ou vazia → volta a desligada, e a mensagem diz o
+   * que faltou.
+   */
+  private confirmOfflineOpen(userId: string | undefined, read: OfflineWarmupResult | null): void {
+    const readiness = userId ? this.offlineWarmup.dashboardReadiness(userId) : null;
+    if (!userId || !readiness?.complete) {
+      this.offlineAccess.setEnabled(false);
+      const saved = readiness && readiness.ready > 0;
+      this.offlineMessage.set(
+        saved
+          ? `A opção ficou desligada: guardámos ${readiness.ready} de ${readiness.total} partes do resumo e falta${readiness.missing.length === 1 ? '' : 'm'} ${readiness.missing.length} para o painel abrir sem internet. Confirme a conexão e tente de novo.`
+          : 'Nenhum dado foi guardado neste navegador, por isso a opção ficou desligada. Confirme a conexão com o servidor e tente de novo.',
+      );
+      return;
+    }
+    const parts = read
+      ? [
+          read.incomes === 1 ? '1 receita' : `${read.incomes} receitas`,
+          read.expenses === 1 ? '1 despesa' : `${read.expenses} despesas`,
+        ]
+      : null;
+    this.offlineMessage.set(
+      parts
+        ? `A opção está ligada. Guardámos neste navegador ${read?.summary ? 'o resumo, ' : ''}${parts.join(' e ')}${read?.categories ? ' e as categorias' : ''}. Na próxima vez que abrir sem internet, o app mostra estes dados com a data da última sincronização.`
+        : 'A opção está ligada e o resumo do painel está guardado neste navegador. Na próxima vez que abrir sem internet, o app mostra estes dados com a data da última sincronização.',
+    );
   }
 
   protected selectAvatar(event: Event): void {

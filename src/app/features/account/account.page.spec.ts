@@ -10,7 +10,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { WebPushNotificationService } from '../../core/notifications/web-push-notification.service';
 import { memoryStorageProvider } from '../../core/offline/memory-storage';
 import { OfflineAccessService } from '../../core/offline/offline-access.service';
-import { OfflineWarmupService } from '../../core/offline/offline-warmup.service';
+import { dashboardCacheKeys, OfflineWarmupService } from '../../core/offline/offline-warmup.service';
 import { AccountPage } from './account.page';
 
 const PROFILE = {
@@ -35,12 +35,29 @@ describe('AccountPage — abertura sem rede (item 14, O2/O3/O4)', () => {
     getPushNotificationConfiguration: vi.fn(() => of({})),
   };
   // O aquecimento só é simulado aqui; a prova de que ele guarda dados está na spec dele (B1).
-  // Como o serviço real, grava o resumo enquanto corre, para a página encontrar cópia ao terminar.
+  // Como o serviço real, grava o resumo enquanto corre, para a página encontrar a cópia ao terminar,
+  // e responde à pergunta de completude que a página faz antes de prometer.
   let offlineForWarmup: OfflineAccessService | null = null;
+  let warmupCompletes = true;
   const warmup = {
     prime: vi.fn(() => {
-      offlineForWarmup?.remember('user-id', '/api/v1/dashboard', { balance: 5 });
+      if (warmupCompletes) {
+        for (const key of dashboardCacheKeys('2026-12')) {
+          offlineForWarmup?.remember('user-id', key, {});
+        }
+      }
       return of({ summary: true, incomes: 3, expenses: 2, categories: true });
+    }),
+    dashboardReadiness: vi.fn((userId: string) => {
+      const keys = dashboardCacheKeys('2026-12');
+      const missing = keys.filter((key) => !offlineForWarmup?.recall(userId, key));
+      return {
+        month: '2026-12',
+        ready: keys.length - missing.length,
+        total: keys.length,
+        complete: missing.length === 0,
+        missing,
+      };
     }),
   };
   const webPush = {
@@ -56,9 +73,14 @@ describe('AccountPage — abertura sem rede (item 14, O2/O3/O4)', () => {
     message: vi.fn(() => null),
   };
 
+  let testStorage: ReturnType<typeof memoryStorageProvider>['storage'];
+
   beforeEach(() => {
     vi.clearAllMocks();
+    warmupCompletes = true;
     TestBed.resetTestingModule();
+    const memory = memoryStorageProvider();
+    testStorage = memory.storage;
     TestBed.configureTestingModule({
       imports: [AccountPage],
       providers: [
@@ -76,7 +98,7 @@ describe('AccountPage — abertura sem rede (item 14, O2/O3/O4)', () => {
             updateCurrentUser: vi.fn(),
           },
         },
-        memoryStorageProvider().provider,
+        memory.provider,
         provideHttpClient(),
         provideHttpClientTesting(),
       ],
@@ -151,6 +173,7 @@ describe('AccountPage — abertura sem rede (item 14, O2/O3/O4)', () => {
     const offline = bind();
     // Este cenário é o do servidor em baixo: nada chega a ser guardado.
     offlineForWarmup = null;
+    warmupCompletes = false;
     const fixture = TestBed.createComponent(AccountPage);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
@@ -164,6 +187,35 @@ describe('AccountPage — abertura sem rede (item 14, O2/O3/O4)', () => {
     expect(offline.enabled()).toBe(false);
     expect(offline.hasLocalData('user-id')).toBe(false);
     expect(element.textContent).toContain('a opção ficou desligada');
+    expect(element.textContent).not.toContain('A opção está ligada');
+  });
+
+  it('B1-a — cópia parcial (falta uma das nove) não liga a opção e diz o que faltou', () => {
+    const offline = bind();
+    // Sete das nove chaves gravadas por baixo (preferência ligada): `hasLocalData` responde `true`,
+    // mas o painel é um forkJoin de nove.
+    const keys = dashboardCacheKeys('2026-12');
+    const values = Object.fromEntries(keys.slice(0, 7).map((key) => [key, {}]));
+    testStorage.setItem('finance-control.offline-open:user-id', '1');
+    testStorage.setItem(
+      'finance-control.offline-cache:user-id',
+      JSON.stringify({ userId: 'user-id', savedAt: new Date().toISOString(), values }),
+    );
+    offline.remember('user-id', '/api/v1/dashboard', {});
+    warmupCompletes = false;
+    const fixture = TestBed.createComponent(AccountPage);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const toggle = element.querySelector<HTMLInputElement>('.offline-card input[type="checkbox"]')!;
+
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    // Há sete chaves guardadas, e mesmo assim a opção não pode ficar ligada: o painel abriria no
+    // aviso do BFF (é o bloqueante 1 do parecer do #55).
+    expect(offline.enabled()).toBe(false);
+    expect(element.textContent).toContain('7 de 9');
     expect(element.textContent).not.toContain('A opção está ligada');
   });
 });

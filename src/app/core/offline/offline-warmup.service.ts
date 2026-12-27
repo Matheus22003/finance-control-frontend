@@ -3,6 +3,7 @@ import { forkJoin, Observable, of } from 'rxjs';
 import { catchError, map, timeout } from 'rxjs/operators';
 
 import { FinanceControlApiService } from '../api/finance-control-api.service';
+import { OfflineAccessService } from './offline-access.service';
 
 /**
  * Aquecimento da cópia local (item 14, B1).
@@ -28,9 +29,70 @@ export interface OfflineWarmupResult {
   categories: boolean;
 }
 
+/**
+ * Se a resposta que o painel precisa está guardada para este mês. É a pergunta que a página de
+ * conta tem de fazer antes de prometer a opção: `forkJoin` do painel são nove pedidos e falha
+ * inteiro se faltar um (item 14, B1-a).
+ */
+export interface OfflineDashboardReadiness {
+  month: string;
+  /** Quantas das chaves de que o painel depende estão guardadas. */
+  ready: number;
+  /** Quantas são. */
+  total: number;
+  complete: boolean;
+  /** Chaves que faltam, para a mensagem do ecrã. */
+  missing: readonly string[];
+}
+
+/**
+ * Chaves de leitura de que `FinanceControlApiService.getDashboard()` depende. O painel pede as
+ * nove num `forkJoin`; uma que falte derruba a tela. O mês entra nas de receitas e despesas.
+ */
+export function dashboardCacheKeys(month: string): readonly string[] {
+  const [year, monthNumber] = month.split('-').map(Number);
+  const lastDay = new Date(year, monthNumber, 0).getDate();
+  const range = `from=${month}-01&to=${month}-${String(lastDay).padStart(2, '0')}`;
+  return [
+    '/api/v1/dashboard',
+    '/api/v1/users/me',
+    `/api/v1/finance/incomes?${range}`,
+    `/api/v1/finance/expenses?${range}`,
+    '/api/v1/finance/categories',
+    '/api/v1/debts',
+    '/api/v1/debts/payments/pending-confirmation',
+    '/api/v1/debts/settlements/simplified/transfers/pending-confirmation',
+    '/api/v1/debts/settlements/simplified',
+  ];
+}
+
 @Injectable({ providedIn: 'root' })
 export class OfflineWarmupService {
   private readonly api = inject(FinanceControlApiService);
+  private readonly offline = inject(OfflineAccessService);
+
+  /** Mês que o aquecimento lê (o de hoje, como as telas fazem ao abrir). */
+  currentMonth(): string {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  /**
+   * O painel está inteiro na cópia deste utilizador para o mês de hoje? Usado pela página de conta
+   * para só ligar a opção quando a promessa é verdadeira (B1-a).
+   */
+  dashboardReadiness(userId: string): OfflineDashboardReadiness {
+    const month = this.currentMonth();
+    const keys = dashboardCacheKeys(month);
+    const missing = keys.filter((key) => !this.offline.recall(userId, key));
+    return {
+      month,
+      ready: keys.length - missing.length,
+      total: keys.length,
+      complete: missing.length === 0,
+      missing,
+    };
+  }
 
   /** Relê as telas de dados do próprio utilizador e devolve as contagens para a mensagem do ecrã. */
   prime(): Observable<OfflineWarmupResult> {
@@ -63,11 +125,6 @@ export class OfflineWarmupService {
         categories: categories !== null,
       })),
     );
-  }
-
-  private currentMonth(): string {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   }
 
   private monthRange(month: string): { from: string; to: string } {
