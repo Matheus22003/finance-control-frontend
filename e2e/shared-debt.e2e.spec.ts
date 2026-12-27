@@ -23,7 +23,7 @@ async function resetAndCreateFriendship(ownerPage: Page, friendPage: Page): Prom
 
   await ownerPage.locator('#friend-email').fill(friendAccount.email);
   await ownerPage.getByRole('button', { name: 'Enviar convite' }).click();
-  await expect(ownerPage.getByRole('status')).toContainText('Convite enviado');
+  await expect(ownerPage.getByRole('status')).toContainText('Pedido recebido.');
 
   await friendPage.goto('/social');
   await expect(friendPage.getByRole('heading', { name: 'Amigos & grupos' })).toBeVisible();

@@ -711,4 +711,21 @@ describe('FinanceControlApiService', () => {
     expect(exportRequest.request.responseType).toBe('blob');
     exportRequest.flush(new Blob(['report'], { type: 'text/csv' }));
   });
+
+  it('sends the friend request to the versioned BFF endpoint and accepts the empty 202 of P6', () => {
+    let completed = false;
+    service.sendFriendRequest('alguem@exemplo.com').subscribe({
+      next: () => undefined,
+      complete: () => (completed = true),
+    });
+    const request = httpTesting.expectOne('/api/v1/friends/requests');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ email: 'alguem@exemplo.com' });
+    expect(request.request.responseType).toBe('json');
+
+    // P6: 202 sem corpo, igual para qualquer destinatário; o cliente não pode esperar dados do alvo.
+    request.flush(null, { status: 202, statusText: 'Accepted' });
+
+    expect(completed).toBe(true);
+  });
 });
