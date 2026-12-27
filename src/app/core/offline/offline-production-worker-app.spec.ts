@@ -1,17 +1,21 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { Component, provideAppInitializer, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { NEVER } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DashboardPage } from '../../features/dashboard/dashboard.page';
 import { FinancePage } from '../../features/finance/finance.page';
+import { AppShellComponent } from '../../layout/app-shell/app-shell.component';
 import {
   bootProductionWorker,
   PageRequestRecord,
   ProductionWorkerHarness,
 } from '../../../testing/ngsw-worker-harness';
 import { HTTP_INTERCEPTORS } from '../../app.config';
+import { anonymousGuard, authGuard } from '../auth/auth.guard';
 import { AuthService } from '../auth/auth.service';
 import { authInterceptor } from '../auth/auth.interceptor';
 import { authSessionInterceptor } from '../auth/auth-session.interceptor';
@@ -22,6 +26,7 @@ import { OfflineAccessService } from './offline-access.service';
 import { offlineCacheInterceptor } from './offline-cache.interceptor';
 import { OfflineQueueService } from './offline-queue.service';
 import { OFFLINE_STORAGE } from './offline-storage';
+import { OfflineSyncService } from './offline-sync.service';
 import { OfflineWarmupService } from './offline-warmup.service';
 
 /**
@@ -118,8 +123,20 @@ function json(body: unknown, status = 200): Response {
 function apiAnswer(path: string, request: Request): Response {
   if (path === '/api/v1/auth/refresh') return json(sessionPayload());
   if (path === '/api/v1/dashboard') return json(summary);
+  // Perfil com a mesma forma do BFF: o shell lê `preferences.theme` ao abrir.
   if (path === '/api/v1/users/me')
-    return json({ id: USER, displayName: 'Ana', email: 'ana@exemplo.com' });
+    return json({
+      id: USER,
+      displayName: 'Ana',
+      email: 'ana@exemplo.com',
+      avatarUrl: null,
+      emailConfirmed: true,
+      preferences: {
+        theme: 'system',
+        emailNotificationsEnabled: true,
+        pushNotificationsEnabled: true,
+      },
+    });
   if (path === '/api/v1/finance/incomes') return json([income]);
   if (path === '/api/v1/finance/expenses') {
     if (request.method === 'POST') return json(expense, 201);
@@ -215,6 +232,8 @@ function signedInAuth() {
     session: () => ({ user: { id: USER, displayName: 'Ana', email: 'ana@exemplo.com' } }),
     accessToken: () => 'access-token-de-teste',
     isOffline: () => false,
+    // O shell chama `reconnect()` no arranque (`watchNetwork`); com rede, o mock não faz nada.
+    reconnect: () => NEVER,
   };
 }
 
@@ -622,4 +641,172 @@ describe('finanças com o worker de produção', () => {
     const post = worker.pageRequests.find((request) => request.method === 'POST');
     expect(post).toMatchObject({ bypass: true, respondedByWorker: false, status: 504 });
   });
+});
+
+/**
+ * O arranque tal como o utilizador o vê: `provideAppInitializer` a chamar o `AuthService.initialize()`
+ * real, o `Router` com as mesmas guardas da app (`authGuard` na área privada, `anonymousGuard` no
+ * login), o `AppShellComponent` real e o painel lá dentro. Antes desta prova só se via o
+ * `AuthService` isolado; aqui vê-se o ecrã em que o arranque para: `/dashboard` com o selo, ou
+ * `/login`.
+ */
+@Component({ selector: 'app-login-route-stub', template: '<h1>Login</h1>' })
+class LoginRouteStub {}
+
+@Component({ selector: 'app-dashboard-route-stub', template: '<p>Painel</p>' })
+class DashboardRouteStub {}
+
+describe('arranque pelo router com o worker de produção (guardas e AppShell reais)', () => {
+  function configureRouterBoot(storage: MemoryStorage, interceptors = HTTP_INTERCEPTORS): void {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors(interceptors)),
+        provideAppInitializer(() => inject(AuthService).initialize()),
+        provideRouter([
+          { path: 'login', component: LoginRouteStub, canActivate: [anonymousGuard] },
+          {
+            path: '',
+            component: AppShellComponent,
+            canActivate: [authGuard],
+            children: [{ path: 'dashboard', component: DashboardRouteStub }],
+          },
+        ]),
+        { provide: OFFLINE_STORAGE, useValue: storage },
+        {
+          provide: DebtNotificationsService,
+          useValue: { pendingCount: () => 0, refresh: () => undefined, setCount: () => undefined },
+        },
+        {
+          provide: NotificationCenterService,
+          useValue: {
+            notifications: () => [],
+            unreadCount: () => 0,
+            changes$: NEVER,
+            start: () => undefined,
+            stop: () => undefined,
+            markAllAsRead: () => undefined,
+            markAsRead: () => undefined,
+          },
+        },
+        { provide: OfflineSyncService, useValue: { sync: vi.fn(() => Promise.resolve(0)) } },
+      ],
+    });
+  }
+
+  it('sem rede: o arranque chega a /dashboard (não a /login) e o shell mostra o selo com a data da cópia', async () => {
+    const storage = new MemoryStorage();
+    await primeOnlineCopy(storage);
+    // A hora da cópia gravada no aquecimento: é esta que o selo tem de mostrar, não a do arranque.
+    const savedAt = TestBed.inject(OfflineAccessService).lastSavedAt(USER);
+    expect(savedAt, 'a cópia tem hora de gravação').not.toBeNull();
+    const when = new Date(savedAt as string);
+    const expected = `${String(when.getDate()).padStart(2, '0')}/${String(when.getMonth() + 1).padStart(2, '0')}/${when.getFullYear()} ${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}`;
+    worker.resetLog();
+    mode = 'offline';
+
+    configureRouterBoot(storage);
+    const auth = TestBed.inject(AuthService);
+    // O que o provideAppInitializer faz no arranque real: espera pelo initialize() antes das rotas.
+    await auth.initialize();
+    const harness = await RouterTestingHarness.create('/dashboard');
+    harness.detectChanges();
+    const router = TestBed.inject(Router);
+    const shell = harness.routeNativeElement as HTMLElement;
+    const banner = shell.querySelector('.offline-banner');
+
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(auth.isOffline()).toBe(true);
+    expect(router.url).toBe('/dashboard');
+    // Ficou no shell privado, com o painel lá dentro, e não no login.
+    expect(shell.textContent).toContain('Painel');
+    expect(shell.querySelector('input[type="password"]')).toBeNull();
+    // O selo «desatualizado» do Web é esta faixa do shell, visível sem tocar em nada.
+    expect(banner).not.toBeNull();
+    expect(banner?.getAttribute('role')).toBe('status');
+    const bannerText = text(banner as HTMLElement);
+    expect(bannerText).toContain('Dados salvos neste navegador.');
+    expect(bannerText).toContain(
+      `Mostrando a última sincronização de ${expected}, sem conexão com o servidor.`,
+    );
+    expect(bannerText).not.toContain('lançamento espera');
+    // O refresh saiu pelo bypass e falhou como falha de rede; o perfil (já em memória do shell)
+    // leu a cópia sem marcar nada de novo.
+    for (const request of worker.pageRequests) {
+      expect(request.bypass, request.url).toBe(true);
+      expect(request.respondedByWorker, request.url).toBe(false);
+      expect(request.status, request.url).toBe('network-error');
+    }
+  }, 15_000);
+
+  it('504 a sério do servidor (rede ligada): não restaura a sessão e manda para /login, sem selo', async () => {
+    const storage = new MemoryStorage();
+    await primeOnlineCopy(storage);
+    worker.resetLog();
+    mode = 'gateway-timeout';
+
+    configureRouterBoot(storage);
+    const auth = TestBed.inject(AuthService);
+    await auth.initialize();
+    const harness = await RouterTestingHarness.create('/dashboard');
+    harness.detectChanges();
+    const router = TestBed.inject(Router);
+
+    expect(auth.isAuthenticated()).toBe(false);
+    expect(auth.isOffline()).toBe(false);
+    expect(router.url).toBe('/login');
+    expect(text(harness.routeNativeElement as HTMLElement)).toContain('Login');
+    // A opção está ligada e a cópia existe, mas o 504 é resposta do servidor: nada é servido nem marcado.
+    const offline = TestBed.inject(OfflineAccessService);
+    offline.bindAccount(USER);
+    expect(offline.enabled()).toBe(true);
+    expect(offline.recall(USER, '/api/v1/dashboard')?.value).toEqual(summary);
+    expect(offline.isStale()).toBe(false);
+    // Uma única tentativa de refresh: 504 não é «sem resposta».
+    expect(worker.pageRequests).toEqual([
+      {
+        url: 'http://localhost:4200/api/v1/auth/refresh',
+        method: 'POST',
+        bypass: true,
+        respondedByWorker: false,
+        status: 504,
+      },
+    ]);
+  }, 15_000);
+
+  it('regressão (o bug de produção): sem o bypass, o worker real devolve 504 ao arranque e o router manda para /login, sem selo', async () => {
+    const storage = new MemoryStorage();
+    await primeOnlineCopy(storage);
+    worker.resetLog();
+    mode = 'offline';
+
+    configureRouterBoot(storage, STACK_BEFORE_FIX);
+    const auth = TestBed.inject(AuthService);
+    await auth.initialize();
+    const harness = await RouterTestingHarness.create('/dashboard');
+    harness.detectChanges();
+    const router = TestBed.inject(Router);
+
+    expect(auth.isAuthenticated()).toBe(false);
+    expect(auth.isOffline()).toBe(false);
+    expect(router.url).toBe('/login');
+    expect(text(harness.routeNativeElement as HTMLElement)).toContain('Login');
+    // A cópia existe e a opção está ligada, mas o 504 do worker passa por resposta do servidor.
+    const offline = TestBed.inject(OfflineAccessService);
+    offline.bindAccount(USER);
+    expect(offline.enabled()).toBe(true);
+    expect(offline.recall(USER, '/api/v1/dashboard')?.value).toEqual(summary);
+    expect(offline.isStale()).toBe(false);
+    // Uma só tentativa: o 504 sintético do worker chega como resposta, não como falta de rede.
+    expect(worker.pageRequests).toEqual([
+      {
+        url: 'http://localhost:4200/api/v1/auth/refresh',
+        method: 'POST',
+        bypass: false,
+        respondedByWorker: true,
+        status: 504,
+      },
+    ]);
+  }, 15_000);
 });
