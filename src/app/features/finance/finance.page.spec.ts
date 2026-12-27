@@ -642,6 +642,20 @@ describe('FinancePage', () => {
       expect(element.textContent).toContain('Sem internet');
     });
 
+    it('N3 escrita: no transporte de produção (worker → status 0) entra na fila e a mensagem é a da fila', () => {
+      // O parecer mediu que, com o worker, o POST offline chegava como 504 e não entrava na fila.
+      // Com o bypass, a falha chega como `status 0` — o que esta decisão compara.
+      api.createExpense.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+      const element = fillAndSubmit('42.50');
+
+      const pending = TestBed.inject(OfflineQueueService).read('user-id');
+      expect(pending).toHaveLength(1);
+      // A mesma chave da primeira tentativa, para o reenvio não duplicar.
+      expect((api.createExpense.mock.calls[0] as unknown[])[1]).toBe(pending[0].id);
+      expect(element.textContent).toContain('ficou guardado neste navegador');
+      expect(element.textContent).not.toContain('Não foi possível salvar agora');
+    });
+
     it('resposta do servidor (400): não vai para a fila e mostra o erro', () => {
       api.createExpense.mockReturnValue(
         throwError(() => new HttpErrorResponse({ status: 400, error: {} })),
