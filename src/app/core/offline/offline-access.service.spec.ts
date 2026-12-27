@@ -192,4 +192,49 @@ describe('OfflineAccessService (item 14)', () => {
     expect(storage.getItem('finance-control.offline-open:anon')).toBeNull();
     expect(storage.length).toBe(0);
   });
+
+  /**
+   * M5 — a primeira guarda, exercitada sozinha (recomendação do parecer do #55).
+   * A cópia existe no armazenamento, mas a preferência desta conta está desligada: `hasLocalData`
+   * tem de responder pela preferência e não só pela presença do ficheiro.
+   */
+  it('M5 (guarda 1) — cópia no armazenamento com a preferência desligada não conta como dados locais', () => {
+    const service = setup();
+    service.bindAccount(USER_A);
+    service.setEnabled(true);
+    service.remember(USER_A, '/api/v1/dashboard', { balance: 10 });
+    expect(service.hasLocalData(USER_A)).toBe(true);
+
+    // Desliga só a preferência, deixando o ficheiro da cópia no armazenamento (como uma escrita
+    // parcial ou uma versão anterior deixariam): outra sessão lê a mesma máquina.
+    storage.setItem(`finance-control.offline-open:${USER_A}`, '0');
+    // Nova instância do serviço sobre o MESMO armazenamento: é o que outra sessão do navegador vê.
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [{ provide: OFFLINE_STORAGE, useValue: storage }] });
+    const reread = TestBed.inject(OfflineAccessService);
+
+    expect(reread.hasLocalData(USER_A), 'a preferência manda, não o ficheiro').toBe(false);
+    expect(
+      storage.getItem(`finance-control.offline-cache:${USER_A}`),
+      'o ficheiro continua lá: é a preferência que recusa',
+    ).not.toBeNull();
+  });
+
+  /**
+   * M5 (guarda 2) — a segunda camada: mesmo com a preferência ligada, a identidade só é servida se
+   * houver cópia desta conta. Sem dados, `localAccount` recusa embora a preferência esteja ligada.
+   */
+  it('M5 (guarda 2) — preferência ligada sem cópia de dados não devolve identidade local', () => {
+    const service = setup();
+    service.bindAccount(USER_A);
+    service.setEnabled(true);
+    // A identidade foi gravada (o perfil corre no arranque) mas os dados de leitura nunca chegaram.
+    storage.setItem(
+      `finance-control.offline-cache:identity:${USER_A}`,
+      JSON.stringify({ displayName: 'Ana', email: 'ana@exemplo.com' }),
+    );
+    storage.setItem('finance-control.offline-stale:last-account', USER_A);
+
+    expect(service.localAccount(), 'sem dados não abre com identidade a fingir de cópia').toBeNull();
+  });
 });

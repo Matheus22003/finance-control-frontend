@@ -10,6 +10,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { WebPushNotificationService } from '../../core/notifications/web-push-notification.service';
 import { memoryStorageProvider } from '../../core/offline/memory-storage';
 import { OfflineAccessService } from '../../core/offline/offline-access.service';
+import { OfflineWarmupService } from '../../core/offline/offline-warmup.service';
 import { AccountPage } from './account.page';
 
 const PROFILE = {
@@ -33,6 +34,15 @@ describe('AccountPage — abertura sem rede (item 14, O2/O3/O4)', () => {
     getAccountDeletionEligibility: vi.fn(() => of({ canDelete: true, blockingReasons: [] })),
     getPushNotificationConfiguration: vi.fn(() => of({})),
   };
+  // O aquecimento só é simulado aqui; a prova de que ele guarda dados está na spec dele (B1).
+  // Como o serviço real, grava o resumo enquanto corre, para a página encontrar cópia ao terminar.
+  let offlineForWarmup: OfflineAccessService | null = null;
+  const warmup = {
+    prime: vi.fn(() => {
+      offlineForWarmup?.remember('user-id', '/api/v1/dashboard', { balance: 5 });
+      return of({ summary: true, incomes: 3, expenses: 2, categories: true });
+    }),
+  };
   const webPush = {
     supported: false,
     configured: vi.fn(() => false),
@@ -55,6 +65,7 @@ describe('AccountPage — abertura sem rede (item 14, O2/O3/O4)', () => {
         provideRouter([]),
         { provide: FinanceControlApiService, useValue: api },
         { provide: WebPushNotificationService, useValue: webPush },
+        { provide: OfflineWarmupService, useValue: warmup },
         {
           provide: AuthService,
           useValue: {
@@ -76,6 +87,7 @@ describe('AccountPage — abertura sem rede (item 14, O2/O3/O4)', () => {
   function bind(): OfflineAccessService {
     const offline = TestBed.inject(OfflineAccessService);
     offline.bindAccount('user-id');
+    offlineForWarmup = offline;
     return offline;
   }
 
@@ -114,12 +126,15 @@ describe('AccountPage — abertura sem rede (item 14, O2/O3/O4)', () => {
     toggle.checked = true;
     toggle.dispatchEvent(new Event('change'));
     fixture.detectChanges();
+    // B1 — ligar relê as telas de dados antes de a promessa valer; a mensagem só confirma depois.
+    expect(warmup.prime).toHaveBeenCalledTimes(1);
     expect(offline.enabled()).toBe(true);
     // Ligar deixa a conta reconhecível sem rede: a identidade fica gravada agora (a abertura
     // offline passa a estar disponível assim que houver dados de leitura guardados).
     offline.remember('user-id', '/api/v1/dashboard', { balance: 5 });
     expect(offline.localAccount()?.userId).toBe('user-id');
     expect(element.textContent).toContain('A opção está ligada');
+    expect(element.textContent).toContain('3 receitas e 2 despesas');
 
     toggle.checked = false;
     toggle.dispatchEvent(new Event('change'));
@@ -127,5 +142,28 @@ describe('AccountPage — abertura sem rede (item 14, O2/O3/O4)', () => {
     expect(offline.enabled()).toBe(false);
     expect(offline.hasLocalData('user-id')).toBe(false);
     expect(element.textContent).toContain('apagados');
+  });
+
+  it('B1 — ligar sem nenhum dado guardado volta a desligar e diz porquê', () => {
+    warmup.prime.mockReturnValueOnce(
+      of({ summary: false, incomes: 0, expenses: 0, categories: false }),
+    );
+    const offline = bind();
+    // Este cenário é o do servidor em baixo: nada chega a ser guardado.
+    offlineForWarmup = null;
+    const fixture = TestBed.createComponent(AccountPage);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const toggle = element.querySelector<HTMLInputElement>('.offline-card input[type="checkbox"]')!;
+
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    // Sem cópia a opção não fica ligada a prometer o que não tem (é o bloqueante do parecer).
+    expect(offline.enabled()).toBe(false);
+    expect(offline.hasLocalData('user-id')).toBe(false);
+    expect(element.textContent).toContain('a opção ficou desligada');
+    expect(element.textContent).not.toContain('A opção está ligada');
   });
 });

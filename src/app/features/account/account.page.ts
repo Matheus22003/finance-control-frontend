@@ -24,6 +24,7 @@ import { FinanceControlApiService } from '../../core/api/finance-control-api.ser
 import { AuthService } from '../../core/auth/auth.service';
 import { WebPushNotificationService } from '../../core/notifications/web-push-notification.service';
 import { OfflineAccessService } from '../../core/offline/offline-access.service';
+import { OfflineWarmupService } from '../../core/offline/offline-warmup.service';
 
 @Component({
   selector: 'app-account-page',
@@ -40,6 +41,7 @@ export class AccountPage {
   private readonly auth = inject(AuthService);
   protected readonly webPush = inject(WebPushNotificationService);
   private readonly offlineAccess = inject(OfflineAccessService);
+  private readonly offlineWarmup = inject(OfflineWarmupService);
   protected readonly profileState = inject(UserProfileStateService);
   protected readonly profile = this.profileState.profile;
   protected readonly avatarUrl = this.profileState.avatarObjectUrl;
@@ -49,6 +51,7 @@ export class AccountPage {
   protected readonly isSavingNotificationPreferences = signal(false);
   protected readonly offlineEnabled = this.offlineAccess.enabled;
   protected readonly offlineMessage = signal<string | null>(null);
+  protected readonly offlineWarming = signal(false);
   protected readonly isUploadingAvatar = signal(false);
   protected readonly isRequestingEmail = signal(false);
   protected readonly isExporting = signal(false);
@@ -196,22 +199,67 @@ export class AccountPage {
   protected toggleOfflineOpen(event: Event): void {
     const enabled = (event.target as HTMLInputElement).checked;
     this.offlineMessage.set(null);
-    this.offlineAccess.setEnabled(enabled);
-    // Ligar agora tem de deixar a conta reconhecível no próximo arranque offline: a identidade é
-    // gravada neste momento, não só no login seguinte.
+    this.offlineWarming.set(false);
     const session = this.auth.session();
-    if (enabled && session) {
+
+    if (!enabled) {
+      this.offlineAccess.setEnabled(false);
+      this.offlineMessage.set(
+        'A opção está desligada e os dados salvos neste navegador foram apagados. Lançamentos ainda não enviados continuam na fila.',
+      );
+      return;
+    }
+
+    // Ligar só vale depois de haver cópia: a promessa é «o app mostra os dados salvos», e guardar a
+    // preferência sem dados deixava o arranque offline a falhar no painel (B1). A releitura corre
+    // com a opção já ligada, para o interceptor de cache guardar cada resposta que chegar.
+    this.offlineAccess.setEnabled(true);
+    if (session) {
       this.offlineAccess.saveLocalIdentity(
         session.user.id,
         session.user.displayName,
         session.user.email,
       );
     }
-    this.offlineMessage.set(
-      enabled
-        ? 'A opção está ligada. Na próxima vez que abrir sem internet, o app mostra os dados salvos com a data da última sincronização.'
-        : 'A opção está desligada e os dados salvos neste navegador foram apagados. Lançamentos ainda não enviados continuam na fila.',
-    );
+    this.offlineWarming.set(true);
+    this.offlineWarmup
+      .prime()
+      .pipe(finalize(() => this.offlineWarming.set(false)))
+      .subscribe({
+        next: (read) => {
+          const userId = session?.user.id;
+          const copied = userId ? this.offlineAccess.hasLocalData(userId) : false;
+          if (!copied) {
+            // Sem cópia nenhuma a opção não tem o que prometer: volta a desligada e diz porquê,
+            // em vez de ficar ligada a falhar no próximo arranque sem rede (B1).
+            this.offlineAccess.setEnabled(false);
+            this.offlineMessage.set(
+              'Nenhum dado foi guardado neste navegador, por isso a opção ficou desligada. Confirme a conexão com o servidor e tente de novo.',
+            );
+            return;
+          }
+          const parts = [
+            read.incomes === 1 ? '1 receita' : `${read.incomes} receitas`,
+            read.expenses === 1 ? '1 despesa' : `${read.expenses} despesas`,
+          ];
+          this.offlineMessage.set(
+            `A opção está ligada. Guardámos neste navegador ${read.summary ? 'o resumo, ' : ''}${parts.join(' e ')}${read.categories ? ' e as categorias' : ''}. Na próxima vez que abrir sem internet, o app mostra estes dados com a data da última sincronização.`,
+          );
+        },
+        error: () => {
+          const userId = session?.user.id;
+          if (!(userId && this.offlineAccess.hasLocalData(userId))) {
+            this.offlineAccess.setEnabled(false);
+            this.offlineMessage.set(
+              'Nenhum dado foi guardado neste navegador, por isso a opção ficou desligada. Confirme a conexão com o servidor e tente de novo.',
+            );
+            return;
+          }
+          this.offlineMessage.set(
+            'A opção está ligada e os dados já guardados neste navegador continuam disponíveis sem internet. Não foi possível atualizar a cópia agora.',
+          );
+        },
+      });
   }
 
   protected selectAvatar(event: Event): void {

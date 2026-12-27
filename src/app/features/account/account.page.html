@@ -123,9 +123,15 @@
           ><input
             type="checkbox"
             [checked]="offlineEnabled()"
+            [disabled]="offlineWarming()"
             (change)="toggleOfflineOpen($event)"
             [attr.aria-describedby]="'offline-open-risk'"
         /></label>
+        @if (offlineWarming()) {
+          <p class="channel-hint" role="status" aria-live="polite">
+            A guardar os dados neste navegador para abrir sem internet…
+          </p>
+        }
         <p id="offline-open-risk" class="channel-hint">
           Enquanto os dados forem locais, o app mostra um aviso com a data da última sincronização.
           Lançamentos criados sem internet ficam numa fila e são enviados, uma única vez, quando a
