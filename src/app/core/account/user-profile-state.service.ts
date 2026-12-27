@@ -4,6 +4,7 @@ import { catchError, finalize, Observable, of, tap } from 'rxjs';
 import { FinanceControlApiService } from '../api/finance-control-api.service';
 import { UserProfileResponse } from '../api/api.models';
 import { AuthService } from '../auth/auth.service';
+import { OfflineAccessService } from '../offline/offline-access.service';
 import { ThemeService } from '../theme/theme.service';
 
 @Injectable({ providedIn: 'root' })
@@ -11,6 +12,7 @@ export class UserProfileStateService {
   private readonly api = inject(FinanceControlApiService);
   private readonly auth = inject(AuthService);
   private readonly theme = inject(ThemeService);
+  private readonly offline = inject(OfflineAccessService);
   private readonly profileState = signal<UserProfileResponse | null>(null);
   private readonly avatarObjectUrlState = signal<string | null>(null);
   private readonly loadingState = signal(false);
@@ -36,6 +38,9 @@ export class UserProfileStateService {
     this.profileState.set(profile);
     this.auth.updateCurrentUser(profile.displayName, profile.email);
     this.theme.setPreference(profile.preferences.theme);
+    // Com a abertura sem rede ligada, a identidade mínima fica guardada: é o que reconhece a
+    // conta no arranque offline sem token (item 14).
+    this.offline.saveLocalIdentity(profile.id, profile.displayName, profile.email);
     this.refreshAvatar(profile.avatarUrl !== null);
   }
 

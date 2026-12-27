@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
@@ -7,6 +7,9 @@ import { AuthService } from '../../core/auth/auth.service';
 import { DebtNotificationsService } from '../../core/debts/debt-notifications.service';
 import { NotificationResponse } from '../../core/api/api.models';
 import { NotificationCenterService } from '../../core/notifications/notification-center.service';
+import { OfflineAccessService } from '../../core/offline/offline-access.service';
+import { OfflineQueueService } from '../../core/offline/offline-queue.service';
+import { OfflineSyncService } from '../../core/offline/offline-sync.service';
 import { ThemeService } from '../../core/theme/theme.service';
 import { UserProfileStateService } from '../../core/account/user-profile-state.service';
 import { getProjectSupportConfiguration } from '../../core/config/project-support.config';
@@ -24,11 +27,17 @@ export class AppShellComponent {
   private readonly debtNotifications = inject(DebtNotificationsService);
   private readonly notificationCenter = inject(NotificationCenterService);
   private readonly userProfileState = inject(UserProfileStateService);
+  private readonly offlineAccess = inject(OfflineAccessService);
+  private readonly offlineQueue = inject(OfflineQueueService);
+  private readonly offlineSync = inject(OfflineSyncService);
   private readonly router = inject(Router);
   protected readonly themeService = inject(ThemeService);
 
   protected readonly userEmail = this.authService.userEmail;
   protected readonly userDisplayName = this.authService.userDisplayName;
+  protected readonly isOffline = this.authService.isOffline;
+  protected readonly staleSince = this.offlineAccess.staleSince;
+  protected readonly pendingWrites = this.offlineQueue.pending;
   protected readonly pendingDebtCount = this.debtNotifications.pendingCount;
   protected readonly notifications = this.notificationCenter.notifications;
   protected readonly unreadNotificationCount = this.notificationCenter.unreadCount;
@@ -54,6 +63,24 @@ export class AppShellComponent {
       }
     });
     this.userProfileState.load();
+    this.watchNetwork();
+  }
+
+  /**
+   * Quando a rede volta: recupera a sessão real e drena a fila. Se a sessão já era real, só drena.
+   * Nunca corre em paralelo consigo mesma (`OfflineSyncService` tem a sua própria guarda).
+   */
+  private watchNetwork(): void {
+    const onOnline = (): void => {
+      this.authService.reconnect().subscribe(() => {
+        if (this.authService.isOffline()) return;
+        void this.offlineSync.sync();
+      });
+    };
+    window.addEventListener('online', onOnline);
+    // Arranque já com rede: uma fila pendente de uma sessão anterior sai logo.
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) onOnline();
+    inject(DestroyRef).onDestroy(() => window.removeEventListener('online', onOnline));
   }
 
   protected logout(): void {

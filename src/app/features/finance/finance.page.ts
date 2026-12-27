@@ -35,7 +35,10 @@ import {
   TransactionConversionResponse,
 } from '../../core/api/api.models';
 import { FinanceControlApiService } from '../../core/api/finance-control-api.service';
+import { AuthService } from '../../core/auth/auth.service';
 import { NotificationCenterService } from '../../core/notifications/notification-center.service';
+import { OfflineAccessService } from '../../core/offline/offline-access.service';
+import { newIdempotencyKey, OfflineQueueService } from '../../core/offline/offline-queue.service';
 import { DialogBehaviorDirective } from '../../shared/a11y/dialog-behavior.directive';
 
 type TransactionFilter = 'all' | 'income' | 'expense';
@@ -44,7 +47,14 @@ type CategoryFilter = 'ALL' | FinanceCategory;
 
 @Component({
   selector: 'app-finance-page',
-  imports: [RouterLink, CurrencyPipe, DatePipe, DecimalPipe, ReactiveFormsModule, DialogBehaviorDirective],
+  imports: [
+    RouterLink,
+    CurrencyPipe,
+    DatePipe,
+    DecimalPipe,
+    ReactiveFormsModule,
+    DialogBehaviorDirective,
+  ],
   templateUrl: './finance.page.html',
   styleUrl: './finance.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,6 +63,9 @@ export class FinancePage implements OnDestroy {
   private readonly api = inject(FinanceControlApiService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly notificationCenter = inject(NotificationCenterService);
+  private readonly auth = inject(AuthService);
+  private readonly offline = inject(OfflineAccessService);
+  private readonly queue = inject(OfflineQueueService);
   private successTimer: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly incomes = signal<IncomeResponse[]>([]);
@@ -309,6 +322,17 @@ export class FinancePage implements OnDestroy {
         });
       return;
     }
+    const userId = this.auth.session()?.user.id;
+    if (!editing && userId && this.offline.enabled()) {
+      // Criação com a opção «abrir sem rede» ligada: a chave nasce agora e é a mesma na primeira
+      // tentativa e na fila, para um reenvio não duplicar (C4).
+      if (formValue.kind === 'income') {
+        return this.createWithQueue(userId, '/api/v1/finance/incomes', baseRequest);
+      }
+      const expenseRequest: ExpenseRequest = { ...baseRequest, category: formValue.category };
+      return this.createWithQueue(userId, '/api/v1/finance/expenses', expenseRequest);
+    }
+
     const request$ = this.buildSaveRequest(
       formValue.kind,
       baseRequest,
@@ -338,6 +362,45 @@ export class FinancePage implements OnDestroy {
   protected requestDelete(transaction: RecentTransaction): void {
     this.operationError.set(null);
     this.deleteTarget.set(transaction);
+  }
+
+  /**
+   * Cria um lançamento com a opção de abrir sem rede ligada.
+   *
+   * Tenta enviar logo com uma `Idempotency-Key` nova. Se o servidor não responder (sem rede), a
+   * mesma entrada, com a mesma chave, fica na fila e sai quando a conexão voltar: sem duplicar se a
+   * resposta se perder, e pela ordem em que foi criada. Um erro HTTP do servidor não vai para a
+   * fila: é uma resposta, não uma falta de rede.
+   */
+  private createWithQueue(userId: string, url: string, body: IncomeRequest | ExpenseRequest): void {
+    const key = newIdempotencyKey();
+    this.isSaving.set(true);
+    const create$ =
+      url === '/api/v1/finance/incomes'
+        ? this.api.createIncome(body as IncomeRequest, key)
+        : this.api.createExpense(body as ExpenseRequest, key);
+
+    create$.pipe(finalize(() => this.isSaving.set(false))).subscribe({
+      next: (saved) => {
+        const kind: TransactionKind = url === '/api/v1/finance/incomes' ? 'income' : 'expense';
+        this.storeSavedTransaction(kind, saved as IncomeResponse);
+        this.isFormOpen.set(false);
+        this.editingTransaction.set(null);
+        this.showSuccess('Lançamento criado com sucesso.');
+      },
+      error: (error: unknown) => {
+        if (error instanceof HttpErrorResponse && error.status === 0) {
+          this.queue.add(userId, url, body, key);
+          this.isFormOpen.set(false);
+          this.editingTransaction.set(null);
+          this.showSuccess(
+            'Sem internet: o lançamento ficou guardado neste navegador e será enviado quando a conexão voltar.',
+          );
+          return;
+        }
+        this.operationError.set(this.getOperationError(error, 'salvar'));
+      },
+    });
   }
 
   protected cancelDelete(): void {
@@ -968,6 +1031,10 @@ export class FinancePage implements OnDestroy {
   private getOperationError(error: unknown, action: string): string {
     if (error instanceof HttpErrorResponse) {
       const problem = error.error as Partial<ProblemDetails> | null;
+      if (error.status === 0) {
+        // Sem resposta do servidor. Criar já é tratado pela fila; editar e excluir precisam da rede.
+        return 'Sem conexão com o servidor. Tente novamente quando a internet voltar.';
+      }
       if (error.status === 400) {
         const detail = problem?.detail ?? '';
         if (detail.includes('Categories in use cannot be deleted')) {

@@ -99,6 +99,43 @@
         }
       </article>
 
+      <article class="settings-card offline-card">
+        <div class="card-heading-row">
+          <div>
+            <h2>Abrir sem internet</h2>
+            <p>
+              Guarda uma cópia dos seus dados neste navegador para abrir o Finance Control mesmo sem
+              conexão. Você continua precisando entrar com sua conta normalmente.
+            </p>
+          </div>
+          <span class="status-pill" [class.active]="offlineEnabled()">
+            {{ offlineEnabled() ? 'Ativado' : 'Desativado' }}
+          </span>
+        </div>
+        <label class="switch-row"
+          ><span
+            ><strong>Abrir com dados salvos quando não houver internet</strong
+            ><small
+              >Desligado por padrão. Ao ligar, os dados ficam guardados neste navegador, nesta
+              máquina. Quem usar este computador com a sessão aberta ou o aparelho desbloqueado vê
+              os dados salvos. Ao desligar, a cópia local é apagada.</small
+            ></span
+          ><input
+            type="checkbox"
+            [checked]="offlineEnabled()"
+            (change)="toggleOfflineOpen($event)"
+            [attr.aria-describedby]="'offline-open-risk'"
+        /></label>
+        <p id="offline-open-risk" class="channel-hint">
+          Enquanto os dados forem locais, o app mostra um aviso com a data da última sincronização.
+          Lançamentos criados sem internet ficam numa fila e são enviados, uma única vez, quando a
+          conexão voltar. Terminar sessão apaga os dados salvos.
+        </p>
+        @if (offlineMessage()) {
+          <p class="form-message">{{ offlineMessage() }}</p>
+        }
+      </article>
+
       <article class="settings-card push-card">
         <div class="card-heading-row">
           <div>

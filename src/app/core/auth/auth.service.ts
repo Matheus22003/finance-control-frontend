@@ -27,6 +27,8 @@ import {
   RegisterRequest,
   ResetPasswordRequest,
 } from './auth.models';
+import { OfflineAccessService } from '../offline/offline-access.service';
+import { OfflineQueueService } from '../offline/offline-queue.service';
 
 const LEGACY_SESSION_KEY = 'finance-control.session';
 export const REFRESH_TIMEOUT_MS = 10_000;
@@ -62,6 +64,8 @@ function warnRefreshWithoutHttpResponse(error: unknown): void {
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
+  private readonly offline = inject(OfflineAccessService);
+  private readonly offlineQueue = inject(OfflineQueueService);
   private readonly sessionState = signal<LoginResponse | null>(null);
   private refreshRequest?: Observable<LoginResponse>;
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
@@ -69,6 +73,8 @@ export class AuthService {
 
   readonly session = this.sessionState.asReadonly();
   readonly isAuthenticated = computed(() => this.sessionState() !== null);
+  /** Sessão local de arranque sem rede: mostra dados, não escreve, e precisa de rede para voltar a ser real. */
+  readonly isOffline = computed(() => this.sessionState()?.offline === true);
   readonly userEmail = computed(() => this.sessionState()?.user.email ?? '');
   readonly userDisplayName = computed(() => this.sessionState()?.user.displayName ?? 'Minha conta');
 
@@ -111,8 +117,42 @@ export class AuthService {
   initialize(): Promise<void> {
     return new Promise((resolve) => {
       this.refreshAccessToken()
-        .pipe(catchError(() => of(null)))
+        .pipe(
+          catchError((error: unknown) => {
+            // «Não falei com o servidor» ≠ «o servidor disse não» (C3). Só a falta de resposta
+            // HTTP (rede em baixo ou sem resposta dentro do prazo) pode abrir com dados locais, e
+            // só se a conta em cache for esta. Um 401 é o servidor a recusar: apaga a cópia local
+            // para que a sessão revogada não volte a abrir offline num arranque seguinte.
+            if (isRefreshWithoutHttpResponse(error) || isRefreshTimeout(error)) {
+              this.restoreOfflineSession();
+            } else if (error instanceof HttpErrorResponse && error.status === 401) {
+              this.offline.purgeLocalAccount();
+            }
+            return of(null);
+          }),
+        )
         .subscribe({ complete: resolve });
+    });
+  }
+
+  /**
+   * Abre uma sessão local marcada como desatualizada, sem token. Só quando a opção está ligada
+   * para aquela conta e há dados guardados desta conta. `offline: true` impede qualquer escrita
+   * autenticada e permite ao shell mostrar o selo.
+   */
+  private restoreOfflineSession(): void {
+    const local = this.offline.localAccount();
+    if (!local) return;
+    this.offline.bindAccount(local.userId);
+    // O selo mostra a data da última sincronização real, não a hora a que abrimos.
+    this.offline.markStale(this.offline.lastSavedAt(local.userId) ?? new Date().toISOString());
+    this.offlineQueue.refresh(local.userId);
+    this.sessionState.set({
+      accessToken: '',
+      tokenType: 'Offline',
+      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+      user: { id: local.userId, displayName: local.displayName, email: local.email },
+      offline: true,
     });
   }
 
@@ -154,7 +194,12 @@ export class AuthService {
       .pipe(tap(() => this.clearSession()));
   }
 
-  refreshAccessToken(timeoutMs = REFRESH_TIMEOUT_MS): Observable<LoginResponse> {
+  refreshAccessToken(timeoutMs = REFRESH_TIMEOUT_MS, force = false): Observable<LoginResponse> {
+    // Uma sessão offline não é renovável por si: só o `reconnect()` (chamado quando a rede volta)
+    // a pode substituir por uma sessão real.
+    if (!force && this.sessionState()?.offline) {
+      return throwError(() => new HttpErrorResponse({ status: 0, statusText: 'Offline session' }));
+    }
     if (!this.refreshRequest) {
       const deadline = Date.now() + timeoutMs;
       let attemptsStarted = 0;
@@ -219,6 +264,28 @@ export class AuthService {
     return this.refreshRequest;
   }
 
+  /**
+   * Chamado quando a rede volta. De uma sessão offline tenta um refresh real: sucesso substitui a
+   * sessão local por uma com token (e o selo sai); 401 termina a sessão e pede login (C3); falta de
+   * rede deixa tudo como está, com o selo. Numa sessão real cujo token já expirou (a rede caiu
+   * antes da renovação), renova primeiro para a fila poder ser drenada.
+   */
+  reconnect(): Observable<LoginResponse | null> {
+    const session = this.sessionState();
+    if (!session || (!session.offline && this.accessToken())) return of(null);
+    return this.refreshAccessToken(REFRESH_TIMEOUT_MS, true).pipe(
+      catchError((error: unknown) => {
+        if (isRefreshWithoutHttpResponse(error) || isRefreshTimeout(error)) {
+          // Continuamos sem rede: a sessão local fica como está, com o selo.
+          return of(null);
+        }
+        // O servidor respondeu e recusou: termina a sessão e pede login (C3).
+        this.clearSession();
+        return of(null);
+      }),
+    );
+  }
+
   logout(): Observable<void> {
     return this.http
       .post<void>('/api/v1/auth/logout', {})
@@ -226,13 +293,23 @@ export class AuthService {
   }
 
   clearSession(): void {
+    const userId = this.sessionState()?.user.id;
     this.sessionState.set(null);
     this.clearRefreshTimer();
+    if (userId) {
+      // Terminar sessão deixa a máquina como numa instalação nova: preferência, cache e identidade
+      // locais daquela conta desaparecem (O5). A fila de operações pendentes fica: não é rasto,
+      // são lançamentos do utilizador.
+      this.offline.purgeAccount(userId);
+      this.offlineQueue.refresh(null);
+    }
   }
 
   accessToken(): string | null {
     const session = this.sessionState();
-    if (!session || new Date(session.expiresAt).getTime() <= Date.now()) return null;
+    // Uma sessão de arranque sem rede nunca tem token: nada pode ser escrito em nome dela.
+    if (!session || session.offline) return null;
+    if (new Date(session.expiresAt).getTime() <= Date.now()) return null;
     return session.accessToken;
   }
 
@@ -261,6 +338,14 @@ export class AuthService {
 
   private setSession(session: LoginResponse): void {
     this.sessionState.set(session);
+    this.offline.bindAccount(session.user.id);
+    if (!session.offline) {
+      // Qualquer login real (mesmo com a opção desligada) passa a ser a «última conta» do navegador.
+      this.offline.markActiveAccount(session.user.id);
+      this.offline.saveLocalIdentity(session.user.id, session.user.displayName, session.user.email);
+      this.offline.clearStale();
+    }
+    this.offlineQueue.refresh(session.user.id);
     this.clearRefreshTimer();
     const refreshIn = new Date(session.expiresAt).getTime() - Date.now() - 30_000;
     this.refreshTimer = setTimeout(

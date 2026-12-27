@@ -23,6 +23,7 @@ import {
 import { FinanceControlApiService } from '../../core/api/finance-control-api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { WebPushNotificationService } from '../../core/notifications/web-push-notification.service';
+import { OfflineAccessService } from '../../core/offline/offline-access.service';
 
 @Component({
   selector: 'app-account-page',
@@ -38,6 +39,7 @@ export class AccountPage {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   protected readonly webPush = inject(WebPushNotificationService);
+  private readonly offlineAccess = inject(OfflineAccessService);
   protected readonly profileState = inject(UserProfileStateService);
   protected readonly profile = this.profileState.profile;
   protected readonly avatarUrl = this.profileState.avatarObjectUrl;
@@ -45,6 +47,8 @@ export class AccountPage {
   protected readonly isSavingProfile = signal(false);
   protected readonly isSavingPreferences = signal(false);
   protected readonly isSavingNotificationPreferences = signal(false);
+  protected readonly offlineEnabled = this.offlineAccess.enabled;
+  protected readonly offlineMessage = signal<string | null>(null);
   protected readonly isUploadingAvatar = signal(false);
   protected readonly isRequestingEmail = signal(false);
   protected readonly isExporting = signal(false);
@@ -186,6 +190,28 @@ export class AccountPage {
 
   protected removePushDevice(device: PushSubscriptionResponse): void {
     this.webPush.removeDevice(device);
+  }
+
+  /** Liga ou desliga a abertura sem rede para esta conta neste navegador (item 14). */
+  protected toggleOfflineOpen(event: Event): void {
+    const enabled = (event.target as HTMLInputElement).checked;
+    this.offlineMessage.set(null);
+    this.offlineAccess.setEnabled(enabled);
+    // Ligar agora tem de deixar a conta reconhecível no próximo arranque offline: a identidade é
+    // gravada neste momento, não só no login seguinte.
+    const session = this.auth.session();
+    if (enabled && session) {
+      this.offlineAccess.saveLocalIdentity(
+        session.user.id,
+        session.user.displayName,
+        session.user.email,
+      );
+    }
+    this.offlineMessage.set(
+      enabled
+        ? 'A opção está ligada. Na próxima vez que abrir sem internet, o app mostra os dados salvos com a data da última sincronização.'
+        : 'A opção está desligada e os dados salvos neste navegador foram apagados. Lançamentos ainda não enviados continuam na fila.',
+    );
   }
 
   protected selectAvatar(event: Event): void {
