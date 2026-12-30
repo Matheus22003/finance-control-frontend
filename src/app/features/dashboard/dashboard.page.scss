@@ -555,8 +555,8 @@
 }
 
 .question-suggestions button {
-  min-height: 32px;
-  padding: 0 11px;
+  min-height: 44px;
+  padding: 0 14px;
   border: 1px solid var(--border-subtle);
   border-radius: 999px;
   background: var(--background-subtle);
@@ -588,7 +588,7 @@
 
 .ai-question-form input {
   width: 100%;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 10px;
   border: 0;
   outline: 0;
@@ -853,8 +853,14 @@
 }
 
 .card-header a {
-  color: var(--action-primary);
-  font-size: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--action-link);
+  font-size: 0.78rem;
   font-weight: 750;
 }
 
@@ -1434,8 +1440,14 @@
 }
 
 .compact-empty a {
-  color: var(--action-primary);
-  font-size: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--action-link);
+  font-size: 0.78rem;
   font-weight: 750;
 }
 

@@ -149,17 +149,17 @@
 .profile-card {
   display: grid;
   min-width: 0;
-  padding: 13px 6px;
+  padding: 13px 4px;
   border-top: 1px solid var(--border-subtle);
-  grid-template-columns: 38px minmax(0, 1fr) 44px;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
   gap: 8px;
 }
 
 .avatar {
   display: grid;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   place-items: center;
   background: var(--action-primary-soft);
@@ -666,15 +666,16 @@
     margin-left: -10px;
     padding-right: 0;
     padding-left: 0;
-    grid-template-columns: 34px 34px;
+    grid-template-columns: 44px;
     justify-content: center;
-    gap: 3px;
+    justify-items: center;
+    gap: 8px;
   }
 
   .profile-card .avatar,
   .profile-card .logout-button {
-    width: 34px;
-    height: 34px;
+    width: 44px;
+    height: 44px;
   }
 
   .app-content {

@@ -307,4 +307,14 @@ describe('DashboardPage', () => {
     expect(element.textContent).toContain('Conta amiga ainda deve R$ 50,00');
     expect(element.querySelectorAll('.ai-message')).toHaveLength(2);
   });
+
+  it('links the Importar PDF shortcut to /finance/importar', () => {
+    const fixture = TestBed.createComponent(DashboardPage);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const importLink = element.querySelector<HTMLAnchorElement>('a[href="/finance/importar"]');
+
+    expect(importLink).not.toBeNull();
+    expect(importLink?.textContent).toContain('Importar PDF');
+  });
 });
