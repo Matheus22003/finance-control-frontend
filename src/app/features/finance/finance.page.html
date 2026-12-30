@@ -655,13 +655,27 @@
             maxlength="200"
             placeholder="Ex.: Mercado do mês"
             formControlName="description"
+            [attr.aria-invalid]="
+              transactionForm.controls.description.touched &&
+              transactionForm.controls.description.invalid
+                ? 'true'
+                : null
+            "
+            [attr.aria-describedby]="
+              transactionForm.controls.description.touched &&
+              transactionForm.controls.description.invalid
+                ? 'transaction-description-error'
+                : null
+            "
             autofocus
           />
           @if (
             transactionForm.controls.description.touched &&
             transactionForm.controls.description.invalid
           ) {
-            <span class="field-error">Informe uma descrição com até 200 caracteres.</span>
+            <span id="transaction-description-error" class="field-error"
+              >Informe uma descrição com até 200 caracteres.</span
+            >
           }
         </div>
 
@@ -678,23 +692,53 @@
                 inputmode="decimal"
                 placeholder="0,00"
                 formControlName="amount"
+                [attr.aria-invalid]="
+                  transactionForm.controls.amount.touched && transactionForm.controls.amount.invalid
+                    ? 'true'
+                    : null
+                "
+                [attr.aria-describedby]="
+                  transactionForm.controls.amount.touched && transactionForm.controls.amount.invalid
+                    ? 'transaction-amount-error'
+                    : null
+                "
               />
             </div>
             @if (
               transactionForm.controls.amount.touched && transactionForm.controls.amount.invalid
             ) {
-              <span class="field-error">Informe um valor maior ou igual a R$ 0,01.</span>
+              <span id="transaction-amount-error" class="field-error"
+                >Informe um valor maior ou igual a R$ 0,01.</span
+              >
             }
           </div>
 
           <div class="field">
             <label for="transaction-date">Data</label>
-            <input id="transaction-date" type="date" formControlName="transactionDate" />
+            <input
+              id="transaction-date"
+              type="date"
+              formControlName="transactionDate"
+              [attr.aria-invalid]="
+                transactionForm.controls.transactionDate.touched &&
+                transactionForm.controls.transactionDate.invalid
+                  ? 'true'
+                  : null
+              "
+              [attr.aria-describedby]="
+                transactionForm.controls.transactionDate.touched &&
+                transactionForm.controls.transactionDate.invalid
+                  ? 'transaction-date-error'
+                  : null
+              "
+            />
             @if (
               transactionForm.controls.transactionDate.touched &&
               transactionForm.controls.transactionDate.invalid
             ) {
-              <span class="field-error">Informe a data do lançamento.</span>
+              <span id="transaction-date-error" class="field-error"
+                >Informe a data do lançamento.</span
+              >
             }
           </div>
         </div>

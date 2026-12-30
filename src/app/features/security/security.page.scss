@@ -1,6 +1,6 @@
 .security-page { max-width: 980px; margin: 0 auto; padding: 20px 24px 100px; color: var(--text-primary); }
 header { margin-bottom: 28px; }
-.eyebrow { color: var(--action-primary); font-size: .75rem; font-weight: 800; letter-spacing: .14em; }
+.eyebrow { color: var(--action-link); font-size: .75rem; font-weight: 800; letter-spacing: .14em; }
 h1 { margin: 7px 0; font-size: clamp(1.7rem, 4vw, 2.4rem); }
 header p, .session-card p, .session-card small { color: var(--text-secondary); }
 .session-list { display: grid; gap: 12px; }

@@ -55,7 +55,8 @@
             ><input id="displayName" formControlName="displayName" autocomplete="name" />
           </div>
           <div class="field">
-            <label>E-mail atual</label><input [value]="currentProfile.email" readonly />
+            <label for="currentEmail">E-mail atual</label
+            ><input id="currentEmail" [value]="currentProfile.email" readonly />
           </div>
           <button class="primary-button" type="submit" [disabled]="isSavingProfile()">
             {{ isSavingProfile() ? 'Salvando…' : 'Salvar perfil' }}

@@ -1,1 +1,14 @@
+@if (failedNavigationUrl()) {
+  <main class="route-recovery" role="alert">
+    <section class="route-recovery-card surface-card">
+      <h1>Não foi possível abrir esta tela</h1>
+      <p>
+        Houve uma falha ao carregar os arquivos da rota. Verifique a conexão e tente novamente.
+      </p>
+      <button class="primary-button" type="button" (click)="retryNavigation()">
+        Tentar novamente
+      </button>
+    </section>
+  </main>
+}
 <router-outlet />
