@@ -49,9 +49,9 @@
   min-height: 100vh;
   padding: clamp(32px, 5vw, 72px);
   background:
-    radial-gradient(circle at 16% 18%, rgba(45, 212, 191, 0.16), transparent 30%),
-    radial-gradient(circle at 82% 74%, rgba(125, 211, 252, 0.1), transparent 26%), #071b26;
-  color: #f8fafc;
+    radial-gradient(circle at 16% 18%, rgba(107, 75, 239, 0.22), transparent 34%),
+    radial-gradient(circle at 82% 74%, rgba(95, 227, 176, 0.12), transparent 28%), #0b0d18;
+  color: #ecedf5;
 }
 
 .visual-panel::before {
@@ -84,7 +84,7 @@
 
 .brand strong,
 .mobile-brand strong {
-  color: #2dd4bf;
+  color: #bfafff;
   font-weight: 800;
 }
 
@@ -103,7 +103,7 @@
 .eyebrow {
   display: block;
   margin-bottom: 18px;
-  color: #5eead4;
+  color: #bfafff;
   font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.13em;
@@ -140,15 +140,15 @@
   z-index: 2;
   display: grid;
   padding: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  border: 1px solid #2a2f47;
   border-radius: 18px;
-  background: rgba(15, 45, 56, 0.72);
-  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.22);
+  background: rgba(18, 21, 37, 0.86);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.34);
   backdrop-filter: blur(14px);
 }
 
 .mini-card small {
-  color: #9fb6c0;
+  color: #b4b8ce;
 }
 
 .mini-card strong {
@@ -162,7 +162,7 @@
 
 .balance-card span {
   margin-top: 12px;
-  color: #5eead4;
+  color: #5fe3b0;
   font-size: 0.75rem;
   font-weight: 700;
 }
@@ -182,11 +182,11 @@
   width: 30px;
   height: 30px;
   margin-left: -5px;
-  border: 2px solid #143540;
+  border: 2px solid #121525;
   border-radius: 50%;
   place-items: center;
-  background: #dff7f2;
-  color: #087f73;
+  background: #251e52;
+  color: #bfafff;
   font-size: 0.58rem;
   font-style: normal;
   font-weight: 800;
@@ -198,7 +198,7 @@
 
 .orbit {
   position: absolute;
-  border: 1px solid rgba(45, 212, 191, 0.22);
+  border: 1px solid rgba(191, 175, 255, 0.2);
   border-radius: 50%;
 }
 

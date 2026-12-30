@@ -96,6 +96,12 @@
           </div>
         }
       </div>
+      <a class="secondary-button" routerLink="/finance/import">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4" />
+        </svg>
+        Importar PDF
+      </a>
       <a class="primary-button" routerLink="/finance">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         Adicionar lançamento
@@ -176,6 +182,14 @@
         <small>{{ dashboard.summary.debtsSummary.openDebtsCount }} dívida(s) em aberto</small>
       </article>
     </div>
+
+    <app-daily-pulse-chart
+      [points]="dailyPulsePoints()"
+      [referenceMonth]="selectedMonth()"
+      [monthLabel]="referenceMonth()"
+      [totalIncome]="dashboard.summary.totalIncome"
+      [totalExpenses]="dashboard.summary.totalExpenses"
+    />
 
     <section class="ai-analysis surface-card" aria-labelledby="ai-analysis-title">
       <header class="ai-analysis-header">

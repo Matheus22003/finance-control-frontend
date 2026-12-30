@@ -38,7 +38,9 @@ export class ThemeService {
 
   private restorePreference(): ThemePreference {
     const preference = this.getStorage()?.getItem(THEME_KEY);
-    return preference === 'light' || preference === 'dark' ? preference : 'system';
+    return preference === 'light' || preference === 'dark' || preference === 'system'
+      ? preference
+      : 'dark';
   }
 
   private getStorage(): Storage | null {

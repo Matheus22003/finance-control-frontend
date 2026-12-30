@@ -1,58 +1,89 @@
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 400 800;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url('/fonts/archivo-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 400 800;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url('/fonts/archivo-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
-  /* Pilha do sistema, assumida e declarada: o produto não serve a fonte Inter (zero @font-face),
-     por isso não a pede. O que o utilizador vê é a fonte do seu sistema. */
-  --font-sans: 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Archivo', 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --background-primary: #f5f8fa;
   --background-elevated: #ffffff;
   --background-subtle: #eef4f5;
   --background-strong: #0f172a;
   --text-primary: #132027;
-  --text-secondary: #64747d;
+  --text-secondary: #52626b;
+  --text-muted: #64747d;
   --text-inverse: #f8fafc;
   --border-subtle: #e1e9ec;
   --border-strong: #ccdadd;
-  --action-primary: #087f73;
-  --action-primary-hover: #06685f;
-  --action-primary-soft: #e1f5f1;
+  --action-primary: #593bd9;
+  --action-primary-hover: #4a2fc4;
+  --action-primary-soft: #ede9fe;
+  --action-on-primary: #ffffff;
+  --action-link: #4a2fc4;
   --status-positive: #087f73;
   --status-positive-soft: #e1f5f1;
   --status-negative: #e86452;
   --status-negative-soft: #fff0ed;
   --text-negative: #bf2f20;
-  --status-pending: #c47d13;
+  --status-pending: #9a5d07;
   --status-pending-soft: #fff6df;
-  --focus-ring: #006b62;
+  --focus-ring: #593bd9;
+  --pulse-today: #ede9fe;
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
   --shadow-md: 0 12px 30px rgba(15, 23, 42, 0.08);
   --radius-sm: 10px;
   --radius-md: 14px;
   --radius-lg: 20px;
-  --sidebar-width: 260px;
+  --sidebar-width: 248px;
 }
 
 :root[data-theme='dark'] {
-  --background-primary: #08111f;
-  --background-elevated: #0f1b2d;
-  --background-subtle: #142238;
-  --background-strong: #030914;
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-inverse: #f8fafc;
-  --border-subtle: #26364d;
-  --border-strong: #354861;
-  --action-primary: #2dd4bf;
-  --action-primary-hover: #5eead4;
-  --action-primary-soft: rgba(45, 212, 191, 0.13);
-  --status-positive: #2dd4bf;
-  --status-positive-soft: rgba(45, 212, 191, 0.13);
-  --status-negative: #fb806f;
-  --status-negative-soft: rgba(251, 128, 111, 0.13);
-  --text-negative: #fb806f;
-  --status-pending: #f6c453;
-  --status-pending-soft: rgba(246, 196, 83, 0.13);
-  --focus-ring: #5eead4;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.16);
-  --shadow-md: 0 16px 36px rgba(0, 0, 0, 0.24);
+  --background-primary: #0b0d18;
+  --background-elevated: #121525;
+  --background-subtle: #1a1e33;
+  --background-strong: #070912;
+  --text-primary: #ecedf5;
+  --text-secondary: #b4b8ce;
+  --text-muted: #a1a6c1;
+  --text-inverse: #ecedf5;
+  --border-subtle: #2a2f47;
+  --border-strong: #717ead;
+  --action-primary: #6b4bef;
+  --action-primary-hover: #7c5df5;
+  --action-primary-soft: #251e52;
+  --action-on-primary: #ffffff;
+  --action-link: #bfafff;
+  --status-positive: #5fe3b0;
+  --status-positive-soft: #122e2d;
+  --status-negative: #ff8f86;
+  --status-negative-soft: #351f2c;
+  --text-negative: #ff8f86;
+  --status-pending: #ffd479;
+  --status-pending-soft: #342a1e;
+  --focus-ring: #bfafff;
+  --pulse-today: #3a2e7a;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.22);
+  --shadow-md: 0 18px 40px rgba(0, 0, 0, 0.36);
 }
 
 *,
@@ -77,6 +108,7 @@ body {
   margin: 0;
   overflow-x: clip;
   background: var(--background-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 button,
@@ -85,11 +117,13 @@ select,
 textarea {
   color: inherit;
   font: inherit;
+  touch-action: manipulation;
 }
 
 button,
 a {
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 button:not(:disabled),
@@ -176,11 +210,11 @@ svg {
   gap: 9px;
   padding: 0 18px;
   background: var(--action-primary);
-  color: #ffffff;
+  color: var(--action-on-primary);
 }
 
 :root[data-theme='dark'] .primary-button {
-  color: #06231f;
+  color: var(--action-on-primary);
 }
 
 .primary-button:hover:not(:disabled) {
@@ -194,10 +228,10 @@ svg {
 }
 
 .secondary-button {
-  min-height: 42px;
+  min-height: 44px;
   gap: 8px;
   padding: 0 15px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-strong);
   background: var(--background-elevated);
   color: var(--text-primary);
 }
@@ -207,8 +241,9 @@ svg {
 }
 
 .icon-button {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
+  flex: none;
   border: 1px solid var(--border-subtle);
   background: var(--background-elevated);
   color: var(--text-secondary);
@@ -260,7 +295,12 @@ svg {
 
 .segmented-control button.active {
   background: var(--action-primary-soft);
-  color: var(--action-primary);
+  color: var(--action-link);
+}
+
+:root[data-theme='dark'] .segmented-control button.active {
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px var(--focus-ring);
 }
 
 .search-field {

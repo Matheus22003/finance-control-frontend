@@ -45,7 +45,7 @@
   justify-content: center;
   gap: 9px;
   background: var(--action-primary);
-  color: #062a2a;
+  color: var(--action-on-primary, #ffffff);
   font-weight: 800;
 }
 

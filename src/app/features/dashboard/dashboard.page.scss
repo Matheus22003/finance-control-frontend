@@ -144,17 +144,17 @@
 }
 
 .featured-card {
-  border-color: transparent;
+  border-color: var(--border-strong);
   background:
-    radial-gradient(circle at 92% 15%, rgba(255, 255, 255, 0.16), transparent 28%),
-    linear-gradient(135deg, #087f73, #096b66);
-  color: #ffffff;
-  box-shadow: 0 15px 30px rgba(8, 127, 115, 0.18);
+    radial-gradient(circle at 92% 15%, rgba(191, 175, 255, 0.16), transparent 34%),
+    linear-gradient(135deg, #251e52, #121525);
+  color: #ecedf5;
+  box-shadow: 0 15px 30px rgba(107, 75, 239, 0.18);
 }
 
 .featured-card .card-label,
 .featured-card small {
-  color: rgba(255, 255, 255, 0.72);
+  color: #b4b8ce;
 }
 
 .featured-card strong {
@@ -167,8 +167,8 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #99f6e4;
-  box-shadow: 0 0 0 4px rgba(153, 246, 228, 0.16);
+  background: var(--status-positive);
+  box-shadow: 0 0 0 4px rgba(95, 227, 176, 0.18);
 }
 
 .featured-orbit {

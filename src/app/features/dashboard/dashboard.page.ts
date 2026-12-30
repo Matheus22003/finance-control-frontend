@@ -17,9 +17,11 @@ import { finalize, Subscription } from 'rxjs';
 
 import {
   CategoryTotal,
+  DailyPulsePoint,
   DashboardViewData,
   FinanceControlApiService,
 } from '../../core/api/finance-control-api.service';
+import { DailyPulseChartComponent } from './daily-pulse-chart.component';
 import {
   AiAnalysisResponse,
   BudgetCategoryResponse,
@@ -72,7 +74,7 @@ interface AiChatMessage {
 
 @Component({
   selector: 'app-dashboard-page',
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, PercentPipe, RouterLink],
+  imports: [CurrencyPipe, DatePipe, DecimalPipe, PercentPipe, RouterLink, DailyPulseChartComponent],
   templateUrl: './dashboard.page.html',
   styleUrl: './dashboard.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -125,6 +127,22 @@ export class DashboardPage {
     }
 
     return summary.balance / summary.totalIncome;
+  });
+
+  protected readonly dailyPulsePoints = computed<DailyPulsePoint[]>(() => {
+    const view = this.data();
+    if (!view) return [];
+    if (view.dailyPulse) return view.dailyPulse;
+    const byDay = new Map<number, DailyPulsePoint>();
+    for (const tx of view.recentTransactions) {
+      const day = Number(tx.transactionDate.slice(8, 10));
+      if (!Number.isInteger(day) || day < 1 || day > 31) continue;
+      const entry = byDay.get(day) ?? { day, income: 0, expense: 0 };
+      if (tx.kind === 'income') entry.income += tx.amount;
+      else entry.expense += tx.amount;
+      byDay.set(day, entry);
+    }
+    return [...byDay.values()].sort((a, b) => a.day - b.day);
   });
 
   protected readonly recentSharedDebts = computed(() =>
@@ -228,6 +246,7 @@ export class DashboardPage {
           },
       recentTransactions: this.api.buildRecentTransactions(incomes, expenses),
       categoryTotals: this.api.buildCategoryTotals(expenses, categories),
+      dailyPulse: this.api.buildDailyPulse(incomes, expenses),
       debts,
       pendingConfirmations,
       pendingSettlementConfirmations,

@@ -68,11 +68,18 @@ export interface CategoryTotal {
   percentage: number;
 }
 
+export interface DailyPulsePoint {
+  day: number;
+  income: number;
+  expense: number;
+}
+
 export interface DashboardViewData {
   summary: DashboardResponse;
   currentUser: UserDirectoryResponse;
   recentTransactions: RecentTransaction[];
   categoryTotals: CategoryTotal[];
+  dailyPulse?: DailyPulsePoint[];
   debts: DebtResponse[];
   pendingConfirmations: PaymentResponse[];
   pendingSettlementConfirmations: SettlementTransferResponse[];
@@ -116,6 +123,7 @@ export class FinanceControlApiService {
             currentUser,
             recentTransactions: this.buildRecentTransactions(incomes, expenses),
             categoryTotals: this.buildCategoryTotals(expenses, categories),
+            dailyPulse: this.buildDailyPulse(incomes, expenses),
             debts,
             pendingConfirmations,
             pendingSettlementConfirmations,
@@ -662,6 +670,23 @@ export class FinanceControlApiService {
         ...category,
         severity: category.usagePercentage >= 100 ? 'CRITICAL' : 'WARNING',
       }));
+  }
+
+  /** Público para a abertura offline do painel compor o pulso diário do mês. */
+  buildDailyPulse(incomes: IncomeResponse[], expenses: ExpenseResponse[]): DailyPulsePoint[] {
+    const byDay = new Map<number, DailyPulsePoint>();
+    const add = (isoDate: string, field: 'income' | 'expense', amount: number): void => {
+      const day = Number(isoDate.slice(8, 10));
+      if (!Number.isInteger(day) || day < 1 || day > 31 || !Number.isFinite(amount) || amount <= 0) {
+        return;
+      }
+      const entry = byDay.get(day) ?? { day, income: 0, expense: 0 };
+      entry[field] += amount;
+      byDay.set(day, entry);
+    };
+    for (const income of incomes) add(income.transactionDate, 'income', income.amount);
+    for (const expense of expenses) add(expense.transactionDate, 'expense', expense.amount);
+    return [...byDay.values()].sort((a, b) => a.day - b.day);
   }
 
   /** Público para a abertura offline do painel compor o resumo a partir da cópia (item 14, B1-a). */
