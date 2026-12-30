@@ -11,7 +11,7 @@
   border-radius: 999px;
   background: var(--action-primary-soft);
   color: var(--action-link);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
 }
 .social-alert {
@@ -90,6 +90,7 @@ fieldset legend {
 input,
 textarea {
   width: 100%;
+  min-height: 44px;
   box-sizing: border-box;
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
@@ -215,11 +216,13 @@ fieldset {
   gap: 7px;
 }
 .member-check {
+  min-height: 44px;
   cursor: pointer;
   padding: 8px;
 }
 .member-check input {
   width: auto;
+  min-height: 0;
 }
 .group-row {
   align-items: center;

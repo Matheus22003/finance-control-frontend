@@ -75,6 +75,7 @@
 .brand,
 .mobile-brand {
   display: inline-flex;
+  min-height: 44px;
   align-items: center;
   gap: 12px;
   font-size: 1.05rem;
@@ -414,7 +415,13 @@ form {
 }
 
 .forgot-link {
+  display: inline-flex;
+  min-height: 44px;
+  padding: 0 4px;
   margin-top: -10px;
+  align-items: center;
+  justify-content: flex-end;
+  justify-self: end;
   text-align: right;
   font-size: 0.8rem;
   font-weight: 700;
@@ -422,7 +429,7 @@ form {
 
 .demo-access {
   display: flex;
-  padding: 16px 0;
+  padding: 10px 0;
   margin-top: 24px;
   border-top: 1px solid var(--border-subtle);
   border-bottom: 1px solid var(--border-subtle);
@@ -431,6 +438,14 @@ form {
   gap: 12px;
   color: var(--text-secondary);
   font-size: 0.78rem;
+}
+
+.demo-access a {
+  display: inline-flex;
+  min-height: 44px;
+  padding: 0 4px;
+  align-items: center;
+  font-weight: 750;
 }
 
 .demo-access button {

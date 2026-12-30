@@ -28,13 +28,13 @@
 }
 
 .compact-primary-button {
-  min-height: 36px;
-  padding: 0 13px;
+  min-height: 44px;
+  padding: 0 14px;
   border: 0;
   border-radius: 9px;
   background: var(--action-primary);
   color: var(--action-on-primary, #041d1a);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 800;
 }
 
@@ -165,11 +165,16 @@
 }
 
 .planning-empty button {
-  padding: 7px 11px;
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
   border: 0;
+  align-items: center;
+  justify-content: center;
   background: transparent;
   color: var(--action-primary);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 800;
 }
 
@@ -418,12 +423,12 @@
 
 .period-filters input,
 .period-filters select {
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 10px;
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
   background: var(--background-elevated);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .transaction-row {
