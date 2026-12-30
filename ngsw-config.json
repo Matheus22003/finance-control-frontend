@@ -13,6 +13,7 @@
           "/icon-512.png",
           "/index.html",
           "/manifest.webmanifest",
+          "/fonts/*.woff2",
           "/*.css",
           "/*.js"
         ]

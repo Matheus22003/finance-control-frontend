@@ -1,5 +1,5 @@
-import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
@@ -17,7 +17,7 @@ import { DialogBehaviorDirective } from '../../shared/a11y/dialog-behavior.direc
 
 @Component({
   selector: 'app-shell',
-  imports: [DatePipe, RouterLink, RouterLinkActive, RouterOutlet, DialogBehaviorDirective],
+  imports: [CurrencyPipe, DatePipe, RouterLink, RouterLinkActive, RouterOutlet, DialogBehaviorDirective],
   templateUrl: './app-shell.component.html',
   styleUrl: './app-shell.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,7 +42,22 @@ export class AppShellComponent {
   protected readonly notifications = this.notificationCenter.notifications;
   protected readonly unreadNotificationCount = this.notificationCenter.unreadCount;
   protected readonly notificationsOpen = signal(false);
+  protected readonly pendingOpen = signal(false);
   protected readonly liveAnnouncement = signal('');
+  protected readonly pendingItems = computed(() => {
+    this.pendingWrites();
+    const userId = this.authService.session()?.user.id;
+    if (!userId) return [];
+    return this.offlineQueue.read(userId).map((entry) => {
+      const payload = (entry.body ?? {}) as Record<string, unknown>;
+      return {
+        id: entry.id,
+        description: typeof payload['description'] === 'string' && payload['description'].trim() ? payload['description'] : 'Lançamento na fila',
+        amount: typeof payload['amount'] === 'number' ? payload['amount'] : null,
+        createdAt: entry.createdAt,
+      };
+    });
+  });
   protected readonly userInitials = this.userProfileState.initials;
   protected readonly avatarUrl = this.userProfileState.avatarObjectUrl;
   protected readonly projectSupport = getProjectSupportConfiguration();
@@ -93,11 +108,21 @@ export class AppShellComponent {
   }
 
   protected toggleNotifications(): void {
+    this.pendingOpen.set(false);
     this.notificationsOpen.update((open) => !open);
   }
 
   protected closeNotifications(): void {
     this.notificationsOpen.set(false);
+  }
+
+  protected togglePending(): void {
+    this.notificationsOpen.set(false);
+    this.pendingOpen.update((open) => !open);
+  }
+
+  protected closePending(): void {
+    this.pendingOpen.set(false);
   }
 
   protected openNotification(notification: NotificationResponse): void {

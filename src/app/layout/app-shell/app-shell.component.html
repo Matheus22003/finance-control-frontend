@@ -124,6 +124,19 @@
       <span class="brand-name">Finance <strong>Control</strong></span>
     </a>
     <span class="mobile-header-actions">
+      <button
+        class="pending-chip mobile-pending-chip"
+        type="button"
+        (click)="togglePending()"
+        aria-label="Abrir pendências"
+        aria-controls="pendencias-panel"
+        [attr.aria-expanded]="pendingOpen()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 17H6a4 4 0 0 1-.4-8A6.5 6.5 0 0 1 18 8a4.5 4.5 0 0 1 2 7.9M17 17a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0M12.5 14.6V17l1.6 1" />
+        </svg>
+        <span class="pending-chip-count">{{ pendingWrites() }}</span>
+      </button>
       <a class="mobile-account-button" routerLink="/account" aria-label="Abrir minha conta">
         @if (avatarUrl()) {
           <img [src]="avatarUrl()" alt="" />
@@ -165,6 +178,19 @@
     <div class="desktop-toolbar">
       <span></span>
       <span class="desktop-toolbar-actions">
+        <button
+          id="pend-btn"
+          class="pending-chip"
+          type="button"
+          (click)="togglePending()"
+          aria-controls="pendencias-panel"
+          [attr.aria-expanded]="pendingOpen()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 17H6a4 4 0 0 1-.4-8A6.5 6.5 0 0 1 18 8a4.5 4.5 0 0 1 2 7.9M17 17a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0M12.5 14.6V17l1.6 1" />
+          </svg>
+          <span>Pendências <b>{{ pendingWrites() }}</b></span>
+        </button>
         <button
           class="notification-button"
           type="button"
@@ -208,6 +234,70 @@
     }
     <router-outlet />
   </main>
+
+  @if (pendingOpen()) {
+    <button
+      class="notification-backdrop"
+      type="button"
+      aria-label="Fechar pendências"
+      (click)="closePending()"
+    ></button>
+    <aside
+      id="pendencias-panel"
+      class="pending-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pendencias-panel-title"
+      appDialogBehavior
+      (appDialogDismiss)="closePending()"
+    >
+      <header class="pending-panel-header">
+        <h2 id="pendencias-panel-title">
+          {{
+            pendingWrites() === 0
+              ? 'Fila de pendências'
+              : pendingWrites() === 1
+                ? '1 lançamento na fila'
+                : pendingWrites() + ' lançamentos na fila'
+          }}
+        </h2>
+        <button
+          type="button"
+          class="pending-close"
+          aria-label="Fechar pendências"
+          autofocus
+          (click)="closePending()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M6 18 18 6" />
+          </svg>
+        </button>
+      </header>
+      @if (pendingItems().length > 0) {
+        <ul class="pending-panel-list">
+          @for (item of pendingItems(); track item.id) {
+            <li>
+              <span>
+                <strong>{{ item.description }}</strong>
+                <small>{{ item.createdAt | date: 'dd/MM HH:mm' }}</small>
+              </span>
+              @if (item.amount !== null) {
+                <span class="pending-panel-amt">{{ item.amount | currency: 'BRL' }}</span>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="pending-panel-empty">Nenhum lançamento aguardando sincronização.</p>
+      }
+      <p class="pending-panel-note">
+        Lançamentos criados sem rede ficam salvos aqui e são enviados automaticamente quando a conexão voltar.
+      </p>
+      <a class="pending-panel-link" routerLink="/finance" (click)="closePending()">
+        Ver na lista de lançamentos
+      </a>
+    </aside>
+  }
 
   @if (notificationsOpen()) {
     <button
