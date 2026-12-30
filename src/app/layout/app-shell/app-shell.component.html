@@ -183,13 +183,15 @@
           class="pending-chip"
           type="button"
           (click)="togglePending()"
+          [attr.aria-label]="'Pendências: ' + pendingWrites()"
           aria-controls="pendencias-panel"
           [attr.aria-expanded]="pendingOpen()"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M7 17H6a4 4 0 0 1-.4-8A6.5 6.5 0 0 1 18 8a4.5 4.5 0 0 1 2 7.9M17 17a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0M12.5 14.6V17l1.6 1" />
           </svg>
-          <span>Pendências <b>{{ pendingWrites() }}</b></span>
+          <span class="pending-chip-label">Pendências</span>
+          <b>{{ pendingWrites() }}</b>
         </button>
         <button
           class="notification-button"
